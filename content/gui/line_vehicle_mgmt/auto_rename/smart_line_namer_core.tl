@@ -1,9 +1,8 @@
--- Smart Line Namer: "{Town} · {Vehicle}: {Route}"
+-- Smart Line Manager: classify a single route and optionally format its base name.
 --   Gukovo · Bus: Center — North        line inside one town
 --   Gukovo · Bus: Loop                  circular line
 --   Intercity · Train: Gukovo — Chekalin via Orel  line between towns
 --   Gukovo · Truck: Mine — Plant (Coal) freight (cargo in parentheses)
--- Identical names get a stable number at the end: "... 2", "... 3".
 
 local record Stop
 	sg : Engine.Entity
@@ -13,9 +12,14 @@ local record Stop
 	industry : string
 end
 
-local record Core
-	lineName : function(Engine.Entity) : string
-	stationName : function(Engine.Entity) : string
+local record LineInfo
+	pax : boolean
+	intercity : boolean
+	carrier : Carrier
+	town : Engine.Entity
+	vehicle : string
+	townName : string
+	baseName : string
 end
 
 -- Future station names ("Town — Place"), see slnamer_stations.lua.
@@ -27,8 +31,8 @@ local record StationInfo
 end
 
 local record Stations
-	info : function(Engine.Entity) : StationInfo
-	fullName : function(Engine.Entity) : string
+	groupTown : function(Engine.Entity, {Engine.Entity : Engine.Entity}) : StationInfo
+	build : function({Engine.Entity : Engine.Entity}) : {Engine.Entity : StationInfo}
 	isSingleOutputIndustry : function(string) : boolean
 end
 
@@ -41,12 +45,20 @@ else
 	log.warning("[SLN] stations module failed to load: " .. tostring(stationsMod))
 end
 
-local function stationInfo(sg : Engine.Entity) : StationInfo
-	if not stations then return nil end
-	local ok, info = pcall(stations.info, sg)
-	if ok then return info as StationInfo end
-	log.warning("[SLN] stations.info failed: " .. tostring(info))
-	return nil
+local record StationIndex
+	byGroup : {Engine.Entity : StationInfo}
+	byStation : {Engine.Entity : Engine.Entity}
+end
+
+local function stationIndex(withNames : boolean) : StationIndex
+	local map = api.engine.system.stationSystem.getStation2TownMap()
+	local index : StationIndex = { byGroup = {}, byStation = map }
+	if withNames and stations then
+		local ok, data = pcall(stations.build, map)
+		if ok then index.byGroup = data as {Engine.Entity : StationInfo}
+		else log.warning("[SLM] station index failed: " .. tostring(data)) end
+	end
+	return index
 end
 
 local DASH = " — "
@@ -97,23 +109,6 @@ local function repairUtf8(s : string) : (string, boolean)
 		end
 	end
 	return table.concat(out), broken
-end
-
--- Repair every line name broken by version 0.1, once per game session.
-local repairedThisSession = false
-local function repairBrokenLineNames()
-	if repairedThisSession then return end
-	repairedThisSession = true
-	for __, l in ipairs(api.engine.system.lineSystem.getLinesForPlayer(api.engine.util.getPlayer())) do
-		local current = api.engine.util.getEntityName(l)
-		if current then
-			local fixed, broken = repairUtf8(current)
-			if broken then
-				log.message("[SLN] repairing broken line name " .. tostring(l) .. " -> " .. fixed)
-				api.cmd.sendCommand(api.cmd.makeEntitySetNameCmd(l, fixed))
-			end
-		end
-	end
 end
 
 local function trim(s : string) : string
@@ -178,13 +173,17 @@ local function cleanName(s : string, town : string) : string
 	return s
 end
 
-local function collectStops(line : Engine.Component.Line, station2town : {Engine.Entity : Engine.Entity}) : {Stop}
+local function collectStops(line : Engine.Component.Line, index : StationIndex, withNames : boolean) : {Stop}
 	local stops : {Stop} = {}
 	for __, ls in ipairs(line.stops) do
 		local sg = ls.stationGroup
 		local stop : Stop = { sg = sg }
-		local info = stationInfo(sg)
-		if info and info.place then
+		local info = index.byGroup[sg]
+		if not withNames and stations and not info then
+			info = stations.groupTown(sg, index.byStation)
+			index.byGroup[sg] = info
+		end
+		if info and (not withNames or info.place) then
 			-- the name the station will get after renaming
 			stop.town = info.townName
 			stop.townEntity = info.town
@@ -194,13 +193,13 @@ local function collectStops(line : Engine.Component.Line, station2town : {Engine
 			-- fallback: the station's current name
 			local comp = api.engine.getComponent(sg, api.type.ComponentType.STATION_GROUP)
 			if comp and comp.stations and #comp.stations > 0 then
-				local te = station2town[comp.stations[1]]
+				local te = index.byStation[comp.stations[1]]
 				if te and api.engine.entityExists(te) then
 					stop.townEntity = te
 					stop.town = api.engine.util.getEntityName(te)
 				end
 			end
-			stop.name = cleanName(api.engine.util.getEntityName(sg), stop.town)
+			if withNames then stop.name = cleanName(api.engine.util.getEntityName(sg), stop.town) end
 		end
 		stops[#stops + 1] = stop
 	end
@@ -328,22 +327,25 @@ local function pair(a : string, b : string) : string
 	return a or b
 end
 
-local function townStats(stops : {Stop}) : ({string}, {string : integer})
-	local order : {string} = {}
-	local counts : {string : integer} = {}
+-- Keep the first stop in each town for display; identity is never the translated label.
+local function townStats(stops : {Stop}) : ({Stop}, {Engine.Entity : integer})
+	local order : {Stop} = {}
+	local counts : {Engine.Entity : integer} = {}
 	for __, s in ipairs(stops) do
-		if s.town then
-			if not counts[s.town] then counts[s.town] = 0; order[#order + 1] = s.town end
-			counts[s.town] = counts[s.town] + 1
+		local id = s.townEntity
+		if id and s.town then
+			if not counts[id] then counts[id] = 0; order[#order + 1] = s end
+			counts[id] = counts[id] + 1
 		end
 	end
 	return order, counts
 end
 
-local function busiestTown(order : {string}, counts : {string : integer}, skipA : string, skipB : string) : string
-	local best : string = nil
-	for __, t in ipairs(order) do
-		if t ~= skipA and t ~= skipB and (not best or counts[t] > counts[best]) then best = t end
+local function busiestTown(order : {Stop}, counts : {Engine.Entity : integer}, skipA : Engine.Entity, skipB : Engine.Entity) : Stop
+	local best : Stop = nil
+	for __, stop in ipairs(order) do
+		local id = stop.townEntity
+		if id ~= skipA and id ~= skipB and (not best or counts[id] > counts[best.townEntity]) then best = stop end
 	end
 	return best
 end
@@ -359,23 +361,13 @@ local function localEnds(first : Stop, last : Stop) : string
 	return pair(a, b)
 end
 
--- Group = what the name starts with, so the alphabetical list groups lines by it.
-local function groupOf(stops : {Stop}) : string
-	return stops[1].town or stationLabel(stops[1])
-end
-
-local function baseName(lineEntity : Engine.Entity, station2town : {Engine.Entity : Engine.Entity}) : string
-	local line = api.engine.getComponent(lineEntity, api.type.ComponentType.LINE) as Engine.Component.Line
-	if not line or not line.stops or #line.stops == 0 then return nil end
-	local stops = collectStops(line, station2town)
+local function baseName(info : LineInfo, line : Engine.Component.Line, stops : {Stop}, order : {Stop}, counts : {Engine.Entity : integer}) : string
 	local n = #stops
 	local first, last = stops[1], stops[n]
-	local pax = isPassengerLine(line)
-	local group = groupOf(stops)
-	local order, counts = townStats(stops)
+	local group = first.town or stationLabel(first)
 	local ring = n >= 3 and first.sg == last.sg
-	local intercity = first.town ~= nil and #order >= 2
-	local vehicle = vehicleName(carrierOf(lineEntity, stops), pax)
+	local intercity, vehicle = info.intercity, info.vehicle
+	if intercity then first = order[1] end
 	-- Intercity lines start with one common prefix and then the vehicle, so they form
 	-- their own block in the list, sorted by vehicle; local lines start with their town.
 	local head : string
@@ -395,11 +387,13 @@ local function baseName(lineEntity : Engine.Entity, station2town : {Engine.Entit
 	elseif ring then
 		name = head .. ": " .. _("Loop")
 	elseif intercity then
-		local other = last.town
-		if not other or other == first.town then other = busiestTown(order, counts, first.town, nil) end
-		name = head .. ": " .. first.town .. DASH .. other
-		local via = busiestTown(order, counts, first.town, other)
-		if via then viaPart = " " .. _("via") .. " " .. via end
+		local other = last
+		if not last.town or last.townEntity == first.townEntity then
+			other = busiestTown(order, counts, first.townEntity, nil)
+		end
+		name = head .. ": " .. first.town .. DASH .. other.town
+		local via = busiestTown(order, counts, first.townEntity, other.townEntity)
+		if via then viaPart = " " .. _("via") .. " " .. via.town end
 	elseif first.town then
 		local ends = localEnds(first, last)
 		name = ends and (head .. ": " .. ends) or head
@@ -409,7 +403,7 @@ local function baseName(lineEntity : Engine.Entity, station2town : {Engine.Entit
 	end
 
 	local cargoPart = ""
-	if not pax then
+	if not info.pax then
 		local cargo = topCargo(line, stops)
 		if cargo then cargoPart = " (" .. cargo .. ")" end
 	end
@@ -421,49 +415,28 @@ local function baseName(lineEntity : Engine.Entity, station2town : {Engine.Entit
 	return name .. cargoPart
 end
 
--- Cheap key to skip lines that cannot have the same name before computing it fully.
-local function quickKey(lineEntity : Engine.Entity, station2town : {Engine.Entity : Engine.Entity}) : string
+local function analyze(lineEntity : Engine.Entity, index : StationIndex, withNames : boolean) : LineInfo
 	local line = api.engine.getComponent(lineEntity, api.type.ComponentType.LINE) as Engine.Component.Line
 	if not line or not line.stops or #line.stops == 0 then return nil end
-	local first = collectStops({ stops = { line.stops[1] } } as Engine.Component.Line, station2town)
-	return tostring(groupOf(first)) .. "|" .. tostring(carrierOf(lineEntity, first))
+	local stops = collectStops(line, index, withNames)
+	local order, counts = townStats(stops)
+	local origin = order[1] or stops[1]
+	local pax = isPassengerLine(line)
+	local carrier = carrierOf(lineEntity, stops)
+	local info : LineInfo = {
+		pax = pax,
+		intercity = #order >= 2,
+		carrier = carrier,
+		vehicle = vehicleName(carrier, pax),
+		town = origin.townEntity,
+		townName = origin.town,
+	}
+	if withNames then info.baseName = baseName(info, line, stops, order, counts) end
+	return info
 end
 
-local Ret : Core = {
-	-- "Town — Place" the station group should be renamed to; nil when unknown.
-	stationName = function(sg : Engine.Entity) : string
-		if not stations then return nil end
-		local ok, n = pcall(stations.fullName, sg)
-		if ok then return n as string end
-		return nil
-	end,
-
-	lineName = function(lineEntity : Engine.Entity) : string
-		local okRepair, errRepair = pcall(repairBrokenLineNames)
-		if not okRepair then log.warning("[SLN] repair failed: " .. tostring(errRepair)) end
-		local station2town = api.engine.system.stationSystem.getStation2TownMap()
-		local name = baseName(lineEntity, station2town)
-		if not name then return api.engine.util.getEntityName(lineEntity) or "" end
-
-		-- Number identical names by entity id: stable regardless of the order the game
-		-- renames lines in, and unaffected by names other lines currently have.
-		local key = quickKey(lineEntity, station2town)
-		local same : {integer} = {}
-		for __, other in ipairs(api.engine.system.lineSystem.getLinesForPlayer(api.engine.util.getPlayer())) do
-			if other == lineEntity then
-				same[#same + 1] = other as integer
-			elseif quickKey(other, station2town) == key and baseName(other, station2town) == name then
-				same[#same + 1] = other as integer
-			end
-		end
-		if #same > 1 then
-			table.sort(same)
-			for i, id in ipairs(same) do
-				if id == lineEntity as integer and i > 1 then return name .. " " .. tostring(i) end
-			end
-		end
-		return name
-	end,
+return {
+	stationIndex = stationIndex,
+	analyze = analyze,
+	repairUtf8 = repairUtf8,
 }
-
-return Ret

@@ -1,7 +1,22 @@
 {
     "modId": "isnightmaredream_smart_line_namer",
-    "revision": 3,
+    "revision": 4,
     "severityAdd": "None",
     "severityRemove": "None",
-    "cosmetic": true
+    "cosmetic": true,
+    "params": [
+        {
+            "defaultIndex": 0,
+            "key": "line_colors",
+            "name": "Line colors",
+            "tooltip": "Color lines when you apply the Town - Vehicle - Route scheme: a hue per town (shade by vehicle), white for intercity, gray for freight.",
+            "uiType": "Button",
+            "values": [
+                "Off",
+                "On"
+            ],
+            "yearFrom": 0,
+            "yearTo": 0
+        }
+    ]
 }

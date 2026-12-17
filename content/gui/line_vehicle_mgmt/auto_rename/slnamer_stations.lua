@@ -19,7 +19,6 @@
 local MIN_CENTER_RADIUS = 400
 local CENTER_SHARE = 0.25      -- center radius = share of the farthest station distance
 local INDUSTRIAL_SHARE = 0.75  -- industrial zone radius relative to the center radius
-local CACHE_SECONDS = 2        -- the dialog calls us for every line; rebuild at most this often
 
 local M = {}
 
@@ -104,7 +103,7 @@ local function direction(dx, dy)
 end
 
 -- What a station group is, before the town-wide decisions (main station, numbering).
-local function classify(sg, st, con, station2town)
+local function classify(sg, st, con, station2town, townOnly)
 	local info = { sg = sg }
 	local file = constructionFile(con)
 	info.industry = file and file:match("^::/industries/([%w_]+)/") or nil
@@ -124,6 +123,7 @@ local function classify(sg, st, con, station2town)
 		info.townName = api.engine.util.getEntityName(town)
 	end
 
+	if townOnly then return info end
 	-- Unknown (modded) industry: keep its current name without the "Town — " prefix.
 	if info.industry then
 		local cur = api.engine.util.getEntityName(sg)
@@ -215,21 +215,20 @@ local function decideTown(town, list)
 	end
 end
 
-local cache = nil
-local builtAt = nil
-
-local function now()
-	local ok, t = pcall(os.clock)
-	if ok then return t end
-	return nil
+-- Grouping only needs towns for stops actually served by the player's lines.
+function M.groupTown(sg, station2town)
+	local group = comp(sg, api.type.ComponentType.STATION_GROUP)
+	local st = group and group.stations and group.stations[1]
+	if not valid(st) then return {} end
+	local ok, con = pcall(api.engine.system.streetConnectorSystem.getConstructionEntityForStation, st)
+	return classify(sg, st, ok and con or nil, station2town, true)
 end
 
-local function build()
+-- A missing group stays missing until the next network snapshot.
+function M.build(s2t)
 	local byGroup, byTown = {}, {}
 	local okA, s2c = pcall(api.engine.system.streetConnectorSystem.getStation2ConstructionMap)
-	local okB, s2t = pcall(api.engine.system.stationSystem.getStation2TownMap)
 	if not okA or not s2c then s2c = {} end
-	if not okB or not s2t then s2t = {} end
 	for st, con in pairs(s2c) do
 		local ok, sg = pcall(api.engine.system.stationGroupSystem.getStationGroup, st)
 		if ok and valid(sg) and not byGroup[sg] then
@@ -247,37 +246,6 @@ local function build()
 		pcall(decideTown, town, list)
 	end
 	return byGroup
-end
-
-local function data()
-	local t = now()
-	if not cache or not t or not builtAt or t - builtAt > CACHE_SECONDS then
-		cache = build()
-		builtAt = t
-	end
-	return cache
-end
-
--- { town = entity|nil, townName = string|nil, place = string|nil, industry = id|nil }
-function M.info(sg)
-	local d = data()
-	local i = d[sg]
-	if i == nil then
-		-- unknown: maybe built after the cache; rebuild once and remember a miss as false
-		cache = nil
-		d = data()
-		i = d[sg]
-		if i == nil then d[sg] = false end
-	end
-	return i or nil
-end
-
--- Full name the station group should get: "Town — Place".
-function M.fullName(sg)
-	local i = M.info(sg)
-	if not i or not i.place then return nil end
-	if i.townName then return i.townName .. " — " .. i.place end
-	return i.place
 end
 
 return M

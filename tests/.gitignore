@@ -1,0 +1,4 @@
+.vedro/
+.venv/
+__pycache__/
+.cache/
