@@ -20,7 +20,7 @@ Subscribe through [mod.io](https://mod.io/g/transportfever3) or download the ZIP
 
 <h2>Line groups</h2>
 
-<p align="center"><img src="_metadata/1.png" alt="Smart Line Manager cover with a color-coded transit map and interchange stations" width="720"></p>
+<p align="center"><img src="_metadata/2.png" alt="Smart Line Manager cover with a color-coded transit map and interchange stations" width="720"></p>
 
 Groups start collapsed. Click **+** to expand a group or **−** to collapse it. The number beside each heading counts lines that match the current search and filters.
 
@@ -39,7 +39,7 @@ Grouping is experimental. Other mods that modify the same TF3 table may interfer
 
 <h2>Automatic names</h2>
 
-<p align="center"><img src="_metadata/2.png" alt="Automatic names: Line 14 becomes York · Tram: Center — North" width="720"></p>
+<p align="center"><img src="_metadata/3.png" alt="Automatic names: Line 14 becomes York · Tram: Center — North" width="720"></p>
 
 Select one or more lines, click the **auto-rename wand**, choose **Town - Vehicle - Route** and check the preview before applying it. The game's original naming schemes remain available.
 
@@ -87,7 +87,7 @@ Select one or more lines, click the **auto-rename wand**, choose **Town - Vehicl
 
 ## Line colors
 
-<p align="center"><img src="_metadata/3.png" alt="Line colors: local passenger routes use town colors, intercity passenger routes use white and freight uses gray" width="720"></p>
+<p align="center"><img src="_metadata/4.png" alt="Line colors: local passenger routes use town colors, intercity passenger routes use white and freight uses gray" width="720"></p>
 
 **Line colors** is off by default. Enable it in mod settings before renaming lines. Local passenger lines share a town color, with a different shade for each vehicle type. Intercity passenger lines use white, and freight lines use shades of gray.
 
@@ -123,7 +123,7 @@ GitHub Actions runs `make test` on branch pushes, pull requests and before packa
   <li><code>content/gui/line_vehicle_mgmt/auto_rename/scheme_components/</code> — the scheme component that calls the core.</li>
   <li><code>content/gui/line_vehicle_mgmt/auto_rename/schemes/</code> — the scheme shown in the auto-rename menu.</li>
   <li><code>strings.json</code> — English and Russian translations, including short industry names (<code>ind_*</code> keys).</li>
-  <li><code>_metadata/</code> — mod info, in-game cover (<code>0.png</code>) and mod.io gallery: network map (<code>1.png</code>), automatic names (<code>2.png</code>) and line colors (<code>3.png</code>).</li>
+  <li><code>_metadata/</code> — mod info, cover preview (<code>0.png</code>), full cover (<code>1.png</code>), network map (<code>2.png</code>), automatic names (<code>3.png</code>) and line colors (<code>4.png</code>).</li>
   <li><code>.github/workflows/release.yml</code> — builds the release zip from a tag.</li>
 </ul>
 

@@ -39,7 +39,13 @@ jobs:
         run: |
           MOD_DIR="isnightmaredream_smart_line_namer"
           mkdir -p "$MOD_DIR"
-          cp -r mod.json strings.json _metadata content LICENSE "$MOD_DIR/"
+          cp -r mod.json strings.json _metadata content "$MOD_DIR/"
+          # TF3 rejects extensionless files. Keep the MIT notice in a Lua comment.
+          {
+            printf '\n--[[\n'
+            cat LICENSE
+            printf '\n]]\n'
+          } >> "$MOD_DIR/content/gui/slm_network.lua"
           zip -r "tf3-smart-line-manager-${VERSION}.zip" "$MOD_DIR"
 
       - name: Create release
