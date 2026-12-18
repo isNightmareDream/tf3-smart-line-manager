@@ -12,6 +12,22 @@ def created_network_with_lines(count=4, colors=1):
 
 
 @vedro.context
+def created_line_with_transport(first, last, fleet):
+    game = created_network_with_lines(count=1)
+    game.setTransport(first, last, *fleet)
+    return game
+
+
+@vedro.context
+def created_freight_line_with_two_cargos():
+    game = created_network_with_lines(count=1)
+    for i, stop in game.routes[1].stops.items():
+        load = stop.stopConfig.load
+        load[1], load[2], load[3] = False, i == 1, True
+    return game
+
+
+@vedro.context
 def created_network_with_same_named_towns():
     game = created_network_with_lines()
     game.names[10005] = "Port"
@@ -48,8 +64,8 @@ def created_network_with_industry_stop():
 
 
 @vedro.context
-def renamed_lines_in_bulk(colors, previous_scans):
-    game = created_network_with_lines(count=1000, colors=colors)
+def renamed_lines_in_bulk(colors, previous_scans, count=1000):
+    game = created_network_with_lines(count=count, colors=colors)
     game.tick()
     for line in game.ids.values():
         game.names[line] = game.rename(line)
@@ -101,5 +117,82 @@ def fetched_network_stats(game):
 
 
 @vedro.context
-def fetched_name_repairs(game):
-    return [dict(cmd) for cmd in game.repairs.values()]
+def added_line_between_previews():
+    game = created_network_with_lines(count=1)
+    game.rename(1)
+    game.advance(100_000)
+    game.ids[2] = 2
+    game.routes[2] = game.routes[1]
+    game.names[2] = 'Manual 2'
+    return game
+
+
+@vedro.context
+def created_network_for_coloring(initial_scan, name, switch_player=False):
+    game = created_network_with_lines(count=1)
+    if initial_scan:
+        game.frame()
+        game.ids[2] = 2
+        game.routes[2] = game.routes[1]
+    if switch_player:
+        game.switchPlayer()
+    game.names[len(game.ids)] = name
+    return game
+
+
+@vedro.context
+def fetched_commands(game):
+    commands = []
+    for index in range(1, len(game.commands) + 1):
+        command = dict(game.commands[index])
+        if 'color' in command:
+            color = command['color']
+            command['color'] = [round(color[i], 6) for i in range(1, len(color) + 1)]
+        commands.append(command)
+    return commands
+
+
+@vedro.context
+def scanned_new_line(name):
+    game = created_network_for_coloring(initial_scan=True, name=name)
+    game.tick()
+    return game
+
+
+@vedro.context
+def precolored_line_with_the_suggested_name(name, color):
+    game = created_network_for_coloring(initial_scan=True, name=name)
+    game.setColor(len(game.ids), *color)
+    game.tick()
+    return game
+
+
+@vedro.context
+def created_network_with_shared_station():
+    game = created_network_with_lines(count=1)
+    game.names[10006] = 'Leeds'
+    game.join(10003, 10005)
+    game.constructions[10005] = 20008
+    return game
+
+
+@vedro.context
+def created_network_with_nearby_town():
+    game = created_network_with_lines(count=1)
+    game.names[10006] = 'Leeds'
+    game.names[10007] = 'Mine'
+    game.routes[1].stops[1] = game.stop(10007)
+    game.constructions[10007] = 20007
+    return game
+
+
+@vedro.context
+def created_network_with_numbered_places():
+    game = created_network_with_lines(count=1)
+    game.names[10006] = 'Leeds'
+    for station, name in enumerate(['North', 'North', 'North 2'], start=10009):
+        game.names[station] = name
+        game.constructions[station] = 20008
+    game.routes[1].stops[1] = game.stop(10009)
+    game.routes[1].stops[2] = game.stop(10010)
+    return game

@@ -1,10 +1,20 @@
 {
     "modId": "isnightmaredream_smart_line_namer",
-    "revision": 4,
+    "revision": 7,
     "severityAdd": "None",
     "severityRemove": "None",
     "cosmetic": true,
     "params": [
+        {
+            "defaultIndex": 0,
+            "key": "line_groups",
+            "name": "Line groups",
+            "tooltip": "Choose the starting view. Switch views in the line manager during play.",
+            "uiType": "Button",
+            "values": ["By vehicle", "By town", "By service", "By cargo", "Off"],
+            "yearFrom": 0,
+            "yearTo": 0
+        },
         {
             "defaultIndex": 0,
             "key": "line_colors",

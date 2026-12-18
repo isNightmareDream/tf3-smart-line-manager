@@ -5,9 +5,9 @@ class NetworkApi(vedro.Interface):
     def __init__(self, game):
         self.game = game
 
-    def classify_lines(self) -> list:
+    def classify_lines(self, with_cargo=False) -> list:
         """List routes with stops in line ID order without generating names."""
-        snapshot = self.game.snapshot(False)
+        snapshot = self.game.classifyWithCargo() if with_cargo else self.game.classify()
         return [dict(snapshot[line_id], lineId=line_id) for line_id in sorted(snapshot)]
 
     def preview_name(self, line_id: int) -> str:
