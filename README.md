@@ -12,7 +12,7 @@
 
 Find every tram in York, jump straight to a line from its **Edit** button, or see which trucks carry coal. Smart Line Manager adds four views to the built-in Transport Fever 3 line manager. You can keep your own line names and colors, or preview new names for a whole selection and apply colors automatically.
 
-[Install](#installation) · [Browse lines](#line-groups) · [Find a line or depot](#find-a-line-or-depot) · [Vehicle types](#vehicle-types) · [Rename lines](#automatic-names) · [Freight](#freight-routes) · [Colors](#line-colors)
+[Install](#installation) · [Browse lines](#line-groups) · [Find a line or depot](#find-a-line-or-depot) · [Window layout](#resize-the-window-and-hide-panels) · [Vehicle types](#vehicle-types) · [Rename lines](#automatic-names) · [Freight](#freight-routes) · [Colors](#line-colors) · [Development](#development)
 
 ## Installation
 
@@ -24,13 +24,13 @@ Find every tram in York, jump straight to a line from its **Edit** button, or se
 
 ## Line groups
 
-![Four grouping examples: Buses → York, York → Trams, Passengers → Local, and Coal → Trucks.](_metadata/2.png)
+![The same network with No grouping and By service. The grouped view shows 24 freight lines and 36 passenger lines.](_metadata/2.png)
 
 Use the dropdown above the list to switch views while playing. The manager remembers your choice and which groups you opened in each view for the rest of the session. Set your preferred starting view under **Line groups** in mod settings. Changing views leaves routes, names and colors intact.
 
 | Mode | Group order |
 |---|---|
-| **By vehicle** (default) | Vehicle → town → line. Intercity passenger routes go under **Intercity**, with separate subgroups for planes and helicopters. |
+| **By vehicle** (default) | Vehicle → town → line. Intercity passenger routes go under **Intercity**, grouped by vehicle. |
 | **By town** | Town → vehicle → line. Intercity passenger routes use **Intercity** in place of a town. Freight uses the first identified town. |
 | **By service** | Passengers → Local or Intercity; Freight → vehicle. |
 | **By cargo** | Primary cargo → vehicle. Passenger lines appear under **Passengers**. |
@@ -40,20 +40,29 @@ Each line appears once. Names sort naturally, so `Bus 2` comes before `Bus 10`. 
 
 ## Find a line or depot
 
-![An expanded bus group with two selected lines in York. Four depots share one collapsed heading at the bottom.](_metadata/3.png)
+![The By town view shows four lines in Berdsk, served by three electric buses and five trucks.](_metadata/3.png)
 
-- **Move or resize the window.** Drag the title bar to move the manager. Drag the window border to make room for more rows or longer names.
 - **Jump to a route.** Choose **Edit** on a line to open its group and scroll to it. Opening a depot in the manager also reveals its row. You can collapse the group again without clearing the selection.
-- **Browse the list.** Use **+** and **−** on a heading, or **Expand all** and **Collapse all**. All depot types share one **Depots** group at the bottom of each grouped view. **No grouping** restores the original list, including depot rows.
+- **Browse the list.** Use **+** and **−** on a heading, or the toolbar's expand icon to open or close every group at once. All depot types share one **Depots** group at the bottom of each grouped view. **No grouping** restores the original list, including depot rows.
+- **Check your fleet.** Group headers count the vehicles serving the group: `− Buses (12) · 34 veh.`. The count covers all nested groups and refreshes automatically.
+- **Select a whole group.** Leaf groups — the headings that hold the lines directly, such as a vehicle section under a town — carry a check icon. Click it to select every line in the group, respecting the active filter; click it again to release them. Parent groups and depots have no select control.
 - **Search or filter.** Narrowing the list opens matching groups temporarily. Clearing the filter brings back your previous view. A filter that hides every depot also hides the empty heading.
 
 > **Before a bulk action**, check your selection. Collapsing a group keeps its lines selected. **Selected** counts selected lines within the group that match the current filters. Filters can hide other selected lines.
 
-Grouping and window resizing use the game's own controls. Other mods that change the same table or window may interfere with them. The illustrations here show examples of the features; the in-game layout depends on your display and UI scale.
+## Resize the window and hide panels
+
+![The Line Manager with both lower panels open and collapsed. The toolbar icons and the resize corner are highlighted.](_metadata/4.png)
+
+Drag the title bar to move the Line Manager. Drag the border to make the window wider for long names or taller for more rows.
+
+Use **Hide vehicles** and **Hide stops** next to the grouping selector to collapse either lower panel. The line list fills the space. Click the same icon to restore a panel.
+
+Selecting a single line temporarily opens both panels. Clear the selection to return to your layout.
+
+Other mods that change the same table or window may interfere with grouping and resizing.
 
 ## Vehicle types
-
-![City buses, electric buses, trams, planes, helicopters, trains, ships and trucks have distinct vehicle labels.](_metadata/4.png)
 
 Grouping and naming use the same vehicle type. A fully electric bus fleet gets **Electric bus**. A mix of regular and electric buses gets **Bus**. Planes and helicopters have separate groups, including under **Intercity** in the vehicle view. A line with both uses **Air transport**.
 
@@ -64,6 +73,8 @@ Before you assign vehicles, the mod checks which types can serve **every stop**.
 ![Bulk rename examples: Line 14 becomes York · Tram: Center — North. Line 15 includes a distinguishing stop via Port.](_metadata/5.png)
 
 Select one or more lines, click the **auto-rename wand** and choose **Town - Vehicle - Route**. Check the preview and apply it when you're happy with the names. The game's original schemes remain available.
+
+Two mod settings control the format. **Name separator** replaces both junctions, for example `:` gives `York : Bus : Center — North`; the default keeps the classic `York · Bus: Center — North`. **Short vehicle codes** turn vehicle names into codes such as `BU` or `EB`: `York · EB: Center — North`.
 
 The mod uses towns, landmarks and eight compass directions to describe stops. If two local routes have the same endpoints, a stop such as `via Port` can tell them apart. Remaining duplicates get numbers. Station names stay unchanged.
 
@@ -83,21 +94,16 @@ On a two-stop line, **→** points away from the only stop that allows loading. 
 
 ### Name examples
 
-<table>
-  <tr><th>Line</th><th>Name</th></tr>
-  <tr><td>Inside a town</td><td><code>Gukovo · Bus: Center — North</code></td></tr>
-  <tr><td>Electric bus</td><td><code>York · Electric bus: Center — Airport</code></td></tr>
-  <tr><td>Helicopter</td><td><code>Intercity · Helicopter: York — Leeds</code></td></tr>
-  <tr><td>Same ends, different stops</td><td><code>York · Bus: West — East via Port</code></td></tr>
-  <tr><td>Circular, inside a town</td><td><code>Gukovo · Bus: Loop ↻</code></td></tr>
-  <tr><td>One loading end</td><td><code>York · Truck: Depot → Port (Coal)</code></td></tr>
-  <tr><td>Between towns</td><td><code>Intercity · Train: Gukovo — Chekalin</code></td></tr>
-  <tr><td>Through several towns</td><td><code>Intercity · Train: Gukovo — Chekalin via Orel</code></td></tr>
-  <tr><td>Circular, through several towns</td><td><code>Intercity · Bus: Gukovo (Loop)</code></td></tr>
-  <tr><td>Freight</td><td><code>Gukovo · Truck: Crop Farm — Brewery (Grain)</code></td></tr>
-  <tr><td>Freight, cargo obvious from the industry</td><td><code>Gukovo · Truck: Quarry — Cement Plant</code></td></tr>
-  <tr><td>Same name as another line</td><td><code>Gukovo · Bus: Center — North 2</code></td></tr>
-</table>
+| Route | Suggested name |
+|---|---|
+| Local electric bus | `York · Electric bus: Center — Airport` |
+| Same endpoints, different stops | `York · Bus: West — East via Port` |
+| Duplicate name | `York · Bus: Center — North 2` |
+| Clockwise loop | `York · Bus: Loop ↻` |
+| Intercity service | `Intercity · Train: York — Hull via Leeds` |
+| One loading stop | `York · Truck: Depot → Port (Coal)` |
+| Multiple loading stops | `York · Truck: Crop Farm — Brewery (Grain)` |
+| Cargo implied by the source | `York · Truck: Quarry — Cement Plant` |
 
 <details>
 <summary>How the mod chooses names and stop labels</summary>
@@ -116,10 +122,10 @@ On a two-stop line, **→** points away from the only stop that allows loading. 
 <p>Each stop is named by what it is or where it is in its town, in this order:</p>
 <table>
   <tr><th>Stop</th><th>Name</th></tr>
-  <tr><td>At an industry</td><td>short industry name: <em>Coal Mine</em>, <em>Crop Farm</em>, <em>Refinery</em> (in Russian: <em>Шахта</em>, <em>Агроферма</em>, <em>НПЗ</em>)</td></tr>
+  <tr><td>At an industry</td><td>Short industry name, such as <em>Coal Mine</em>, <em>Crop Farm</em> or <em>Refinery</em></td></tr>
   <tr><td>Airport, harbor</td><td><em>Airport</em>, <em>Port</em></td></tr>
-  <tr><td>Rail station closest to the center</td><td><em>Railway Station</em> (<em>ЖД вокзал</em>)</td></tr>
-  <tr><td>Bus terminal closest to the center</td><td><em>Bus Station</em> (<em>Автовокзал</em>)</td></tr>
+  <tr><td>Rail station closest to the center</td><td><em>Railway Station</em></td></tr>
+  <tr><td>Bus terminal closest to the center</td><td><em>Bus Station</em></td></tr>
   <tr><td>Near the town center</td><td><em>Center</em></td></tr>
   <tr><td>Near the industrial district</td><td><em>Industrial Zone</em></td></tr>
   <tr><td>Anywhere else</td><td>one of eight compass directions from the center, including <em>Northeast</em> and <em>Southwest</em></td></tr>
@@ -139,41 +145,67 @@ The first scan preserves existing colors. After that, the mod colors new or rena
 
 Previewing names makes no changes. If version 0.1.0 damaged a Cyrillic name, rename the affected line manually or apply a new generated name.
 
-<h2>Development</h2>
+## Development
 
+Install GNU Make and [uv](https://docs.astral.sh/uv/), then run commands from the repository root. CI uses Python 3.12. The functional tests and benchmarks run without Transport Fever 3.
 
-<p>Run the Python tests from the repository root with <code>make</code> and <code>uv</code>:</p>
+| Command | What it does |
+|---|---|
+| `make help` | List commands and show a scenario filter. |
+| `make test` | Run all Vedro scenarios. `make` and `make functional` do the same. |
+| `make benchmark` | Measure Lua execution time, calls to the simulated API and Lua heap growth. |
+| `make lint` | Check Python code and formatting with Ruff. |
+| `make typecheck` | Check the mod's Teal files against an installed copy of TF3. |
+| `make check` | Run lint, functional tests and type checking. |
+
+### Functional tests
+
+Pass a directory or a single scenario to Vedro. Paths are relative to [tests/functional/](tests/functional/).
 
 ```sh
-make test
-make test args="scenarios/groups/"
 make test args="scenarios/groups/filters/"
 make test args="scenarios/network/duplicates/generate_unique_names_with_a_large_network.py"
 ```
 
-Vedro runs the mod's Lua code in Lua 5.4 via Lupa. The network scenarios also compile Teal. The first full run downloads Python dependencies and a checksum-verified Teal 0.24.1 compiler. The scenarios use [d42 schemas](tests/schemas/) to check line data, group order and engine call counts. They simulate the TF3 engine and UI, so verify rendering and controls in the game.
+The [shared test environment](tests/stand/) loads the mod into Lua 5.4 through Lupa. It simulates the engine and UI and restricts Lua globals to match the game. The first run that needs Teal downloads version 0.24.1, verifies its SHA-256 checksum and caches it in `tests/.cache/`.
 
-<p>For local testing, copy the repository contents (<code>mod.json</code>, <code>strings.json</code>, <code>_metadata</code>, <code>content</code>) into <code>staging_area/isnightmaredream_smart_line_namer/</code> in the game's user data folder, then enable the mod in the game.</p>
-<p>For type checking and autocomplete in <code>.tl</code> files, use the game's <code>vscode-template/</code> (<code>tlconfig.lua</code> points at <code>api/tealdef</code> and <code>base/tealdef</code>) with a Teal extension for VS Code.</p>
+The [scenarios](tests/functional/scenarios/) exercise grouping, selection, naming and coloring. They use [d42 schemas](tests/functional/schemas/) to check rows, commands and API call counts.
+
+### Benchmarks
+
+[The benchmark suite](tests/benchmark/) builds networks of 100, 500, 1,000 and 5,000 lines. Each town has 50 routes sharing 10 stops. Every fifth line carries freight.
+
+Each row reports the median of five timed runs after one warm-up. A separate run counts API calls and measures Lua heap growth with garbage collection paused. Compare runs on the same machine. The timings exclude rendering and real engine work, so they cannot predict in-game FPS.
+
+### Type checking and in-game testing
+
+Set `TF3_DIR` to the game directory containing `api/tealdef` and `base/tealdef`:
+
+```sh
+make typecheck TF3_DIR="/path/to/Transport Fever 3"
+```
+
+For editor support, start with the game's `vscode-template/`. To test the UI, close TF3 and copy `mod.json`, `strings.json`, `_metadata/` and `content/` into `staging_area/isnightmaredream_smart_line_namer/` in the game's user data directory. Preserve any existing `_metadata/mod.io_fileid.txt`. Launch the game, enable the mod and check the manager, rename preview and colors. Search `crash_dump/stdout.txt` for `[SLM]` warnings and recovery messages.
+
+### Project layout
+
+| Path | Responsibility |
+|---|---|
+| [content/gui/](content/gui/) | Manager hooks, group rows, toolbar and section visibility. |
+| [slm_network.lua](content/gui/slm_network.lua) and [slm_classifier.tl](content/gui/slm_classifier.tl) | Route classification, reuse of unchanged routes and duplicate numbering. |
+| [slm_stations.lua](content/gui/slm_stations.lua), [slm_geography.lua](content/gui/slm_geography.lua) and [slm_naming.tl](content/gui/slm_naming.tl) | Station labels, directions and route names. |
+| [auto_rename/](content/gui/line_vehicle_mgmt/auto_rename/) | The naming scheme and its preview callback. |
+| [slnamer/](content/game_mechanics/slnamer/) and [slm_colors.lua](content/gui/slm_colors.lua) | Rename detection, town palettes and color commands. |
+| [mod.json](mod.json), [strings.json](strings.json) and [_metadata/](_metadata/) | Settings, translations and mod browser assets. |
+| [tests/stand/](tests/stand/) | Shared Lua runtime, Teal loader and game fixtures. |
+| [tests/functional/](tests/functional/) | Vedro scenarios, contexts, interfaces and schemas. |
+| [tests/benchmark/](tests/benchmark/) | Workloads and measurement runner. |
+| [scripts/typecheck.py](scripts/typecheck.py) | Static checks against the game's Teal definitions. |
+
+### Releases
+
 GitHub Actions runs `make test` on branch pushes, pull requests and before packaging a release. Push a `vX.Y.Z` tag (for example, `v0.3.0`) to publish `tf3-smart-line-manager-<version>.zip`. To retry a release manually, run the Release workflow against the existing tag.
 
-<h2>Project layout</h2>
-<ul>
-  <li><code>content/gui/smart_line_manager.*</code> and <code>slm_groups.lua</code> — native table integration, view selector and controls.</li>
-  <li><code>content/gui/slm_group_rows.lua</code> — line hierarchy, sorting, expansion state and visible rows.</li>
-  <li><code>content/game_mechanics/slnamer/</code> — optional line coloring.</li>
-  <li><code>content/gui/slm_network.lua</code> — per-operation snapshots, duplicate numbering and reserved names. Grouping requests classification and, in cargo mode, the primary cargo. Auto-rename and coloring also request generated names.</li>
-  <li><code>content/gui/slm_classifier.tl</code> — station index, route classification and cargo ranking.</li>
-  <li><code>content/gui/slm_naming.tl</code> — station label cleanup and route name formatting.</li>
-  <li><code>tests/scenarios/</code> — Vedro scenarios for grouping, naming and coloring. Lua fixtures live in <code>tests/library/</code>.</li>
-  <li><code>content/gui/slm_stations.lua</code> and <code>slm_geography.lua</code> — station labels, positions and directions.</li>
-  <li><code>content/gui/slm_settings.lua</code> and <code>slm_colors.lua</code> — mod settings and line palettes.</li>
-  <li><code>content/gui/line_vehicle_mgmt/auto_rename/scheme_components/</code> — the scheme component that calls the core.</li>
-  <li><code>content/gui/line_vehicle_mgmt/auto_rename/schemes/</code> — the scheme shown in the auto-rename menu.</li>
-  <li><code>strings.json</code> — English and Russian translations, including short industry names (<code>ind_*</code> keys).</li>
-  <li><code>_metadata/</code> — mod description, cover preview (<code>0.png</code>), full cover (<code>1.png</code>) and illustrated feature guides (<code>2.png</code>–<code>8.png</code>).</li>
-  <li><code>.github/workflows/release.yml</code> — builds the release zip from a tag.</li>
-</ul>
+## License
 
-<h2>License</h2>
 [MIT](LICENSE) © 2026 isNightmareDream
