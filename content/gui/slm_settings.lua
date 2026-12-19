@@ -1,6 +1,6 @@
 local MOD_ID = "isnightmaredream_smart_line_namer"
--- Numeric values match the order of line_groups in mod.json.
-local Mode = { VEHICLE = 0, TOWN = 1, SERVICE = 2, CARGO = 3, OFF = 4 }
+-- Button values returned by getModParams are one-based, unlike JSON defaultIndex.
+local Mode = { VEHICLE = 1, TOWN = 2, SERVICE = 3, CARGO = 4, OFF = 5 }
 local M = { Mode = Mode }
 
 local function setting(key)
@@ -13,7 +13,7 @@ end
 
 function M.groupingMode()
 	local mode = tonumber(setting("line_groups"))
-	if mode and mode >= Mode.VEHICLE and mode <= Mode.OFF then return mode end
+	if mode and mode % 1 == 0 and mode >= Mode.VEHICLE and mode <= Mode.OFF then return mode end
 	return Mode.VEHICLE
 end
 
@@ -23,8 +23,21 @@ function M.colorsEnabled()
 	if colorsEnabled ~= nil then return colorsEnabled end
 	local value = setting("line_colors")
 	if value == nil then return false end
-	colorsEnabled = value == 1 or value == "1" or value == true
+	colorsEnabled = tonumber(value) == 2 or value == true
 	return colorsEnabled
+end
+
+-- Values match name_separator in mod.json: "·", ":", "|".
+function M.nameSeparator()
+	local index = tonumber(setting("name_separator"))
+	if index == 2 then return ":" end
+	if index == 3 then return "|" end
+	return "·"
+end
+
+function M.vehicleCodes()
+	local value = setting("vehicle_codes")
+	return tonumber(value) == 2 or value == true
 end
 
 return M

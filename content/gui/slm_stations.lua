@@ -1,18 +1,19 @@
 -- Compute station labels for line names without renaming stations in the game.
 --
 -- Place, by priority:
---   industry stop           -> short industry name        Сызрань — Шахта
---   airport / port          -> Аэропорт / Порт
---   nearest rail station    -> ЖД вокзал (others: by location)
---   nearest bus terminal    -> Автовокзал (others: by location)
---   near the town center    -> Центр
---   near the industrial zone-> Промзона
+--   industry stop           -> short industry name, e.g. Coal Mine
+--   airport / port          -> Airport / Port
+--   nearest rail station    -> Railway Station (others: by location)
+--   nearest bus terminal    -> Bus Station (others: by location)
+--   near the town center    -> Center
+--   near the industrial zone-> Industrial Zone
 --   otherwise               -> one of eight directions from the center
---   same place twice        -> numbered by entity id: Север, Север 2
+--   same place twice        -> numbered by entity id: North, North 2
 -- Industry stops belong to the closest town (like vanilla names do), other stations
 -- to their own town.
 
 local geography = ug_require "/gui/slm_geography.lua"
+local report = ug_require("/gui/slm_log.lua").report
 local INDUSTRIAL_SHARE = 0.75  -- industrial zone radius relative to the center radius
 
 local M = {}
@@ -81,7 +82,7 @@ local function districtCenter(town, landUse)
 end
 
 -- What a station group is, before the town-wide decisions (main station, numbering).
-local function classify(sg, st, con, station2town, townOnly)
+local function classify(sg, st, con, station2town, towns)
 	local info = { sg = sg }
 	local file = constructionFile(con)
 	info.industry = file and file:match("^::/industries/([%w_]+)/") or nil
@@ -96,17 +97,16 @@ local function classify(sg, st, con, station2town, townOnly)
 		local ok, t = pcall(api.engine.system.streetConnectorSystem.getConstructionClosestTown, con)
 		if ok then town = t end
 	end
-	if valid(town) then
-		info.town = town
-		info.townName = api.engine.util.getEntityName(town)
-	end
+	if valid(town) then info.town = town end
+	if not towns then return info end
+	if info.town and not towns[town] then towns[town] = { name = api.engine.util.getEntityName(town) } end
 
-	if townOnly then return info end
 	-- Unknown (modded) industry: keep its current name without the "Town — " prefix.
 	if info.industry then
 		local cur = api.engine.util.getEntityName(sg)
-		if cur and info.townName then
-			local prefix = info.townName .. " — "
+		local townName = info.town and towns[town].name
+		if cur and townName then
+			local prefix = townName .. " — "
 			if cur:sub(1, #prefix) == prefix then cur = cur:sub(#prefix + 1) end
 		end
 		info.fallback = (cur and cur ~= "") and cur or nil
@@ -128,6 +128,7 @@ local function classify(sg, st, con, station2town, townOnly)
 		info.kind = "stop"
 	end
 	info.x, info.y = geography.position(sg)
+	info.positionChecked = true
 	return info
 end
 
@@ -176,8 +177,9 @@ local function numberPlaces(list)
 	end
 end
 
-local function decideTown(town, stations)
+local function decideTown(town, stations, data)
 	local center = districtCenter(town, "COMMERCIAL")
+	if center then data.x, data.y = center.x, center.y end
 	local industrial = districtCenter(town, "INDUSTRIAL")
 	-- Entity order breaks distance ties and keeps duplicate numbers stable.
 	table.sort(stations, function(a, b) return a.sg < b.sg end)
@@ -207,7 +209,7 @@ local function decideTown(town, stations)
 end
 
 -- Use the same representative station regardless of construction map order.
-local function classifyGroup(sg, station2town, constructions)
+local function classifyGroup(sg, station2town, constructions, towns)
 	local group = comp(sg, api.type.ComponentType.STATION_GROUP)
 	local st = group and group.stations and group.stations[1]
 	if not valid(st) then return {} end
@@ -216,7 +218,7 @@ local function classifyGroup(sg, station2town, constructions)
 		local ok, entity = pcall(api.engine.system.streetConnectorSystem.getConstructionEntityForStation, st)
 		if ok then con = entity end
 	end
-	return classify(sg, st, con, station2town, constructions == nil)
+	return classify(sg, st, con, station2town, towns)
 end
 
 function M.groupTown(sg, station2town)
@@ -224,15 +226,21 @@ function M.groupTown(sg, station2town)
 end
 
 -- Groups absent from this map use the same on-demand lookup as grouping.
-function M.build(s2t)
+function M.build(s2t, towns)
 	local byGroup, byTown = {}, {}
 	local okA, s2c = pcall(api.engine.system.streetConnectorSystem.getStation2ConstructionMap)
-	if not okA or not s2c then s2c = {} end
+	report("Station construction map", okA and s2c ~= nil, s2c or "missing construction map")
+	if not okA or not s2c then return byGroup end
+	local groupFailure, townFailure
 	for st in pairs(s2c) do
 		local ok, sg = pcall(api.engine.system.stationGroupSystem.getStationGroup, st)
-		if ok and valid(sg) and not byGroup[sg] then
-			local okC, info = pcall(classifyGroup, sg, s2t, s2c)
-			if okC and info then
+		if not ok then
+			groupFailure = groupFailure or "station " .. tostring(st) .. ": " .. tostring(sg)
+		elseif valid(sg) and not byGroup[sg] then
+			local okC, info = pcall(classifyGroup, sg, s2t, s2c, towns)
+			if not okC then
+				groupFailure = groupFailure or "group " .. tostring(sg) .. ": " .. tostring(info)
+			elseif info then
 				byGroup[sg] = info
 				if info.town then
 					byTown[info.town] = byTown[info.town] or {}
@@ -241,9 +249,12 @@ function M.build(s2t)
 			end
 		end
 	end
+	if next(s2c) then report("Station groups", groupFailure == nil, groupFailure) end
 	for town, list in pairs(byTown) do
-		pcall(decideTown, town, list)
+		local ok, err = pcall(decideTown, town, list, towns[town])
+		if not ok then townFailure = townFailure or "town " .. tostring(town) .. ": " .. tostring(err) end
 	end
+	if next(byTown) then report("Town labels", townFailure == nil, townFailure) end
 	return byGroup
 end
 

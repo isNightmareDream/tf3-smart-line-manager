@@ -1,8 +1,9 @@
--- One operation owns its station index and line data. No retained engine components.
+-- Rebuild the station index on each pass. Only resolved Lua values survive.
 local classifier = ug_require "/gui/slm_classifier.tl"
 local naming = ug_require "/gui/slm_naming.tl"
+local settings = ug_require "/gui/slm_settings.lua"
 local M = {}
-local analysisFailed = false
+local report = ug_require("/gui/slm_log.lua").report
 
 local function addLine(groups, name, id)
 	local group = groups[name] or {}
@@ -29,17 +30,17 @@ end
 
 local function distinguish(groups, byId)
 	local result = {}
+	local priority = naming.landmarkPriority()
 	for base, ids in pairs(groups) do
 		local candidates, frequency = {}, {}
 		for _, id in ipairs(ids) do
 			local info = byId[id]
-			if #ids > 1 and info.localStops then
-				candidates[id] = naming.landmarks(info.localStops, base)
+			if #ids > 1 and info.pax and not info.intercity and #info.route > 2 then
+				candidates[id] = naming.landmarks(info.route, base, priority)
 				for label in pairs(candidates[id]) do
 					frequency[label] = (frequency[label] or 0) + 1
 				end
 			end
-			info.localStops = nil
 		end
 		for _, id in ipairs(ids) do
 			addLine(result, distinctName(base, candidates[id], frequency, groups), id)
@@ -61,42 +62,71 @@ local function numberNames(groups, byId)
 					name = base .. " " .. tostring(suffix)
 				until not groups[name]
 			end
+			-- A preview may still use the previous numbering during a bulk rename.
+			local info = byId[id]
+			if info.generatedName and info.generatedName ~= name then
+				local copy = {}
+				for key, value in pairs(info) do copy[key] = value end
+				byId[id] = copy
+			end
 			byId[id].generatedName = name
 		end
 	end
 end
 
-local function snapshot(ids, options)
+local function snapshot(ids, options, previous)
 	local index = classifier.stationIndex(options)
-	local failed = false
-	local byId, groups = {}, {}
+	local failure
+	local byId, count = {}, 0
+	local changed = not previous
 	for __, id in ipairs(ids) do
-		local ok, info = pcall(classifier.analyze, id, index)
+		local old = previous and previous.lines[id]
+		local ok, info = pcall(classifier.analyze, id, index, old)
 		if not ok then
-			if not failed and not analysisFailed then
-				log.warning("[SLM] Cannot analyze line " .. tostring(id) .. ": " .. tostring(info))
-			end
-			failed = true
+			if not failure then failure = "line " .. tostring(id) .. ": " .. tostring(info) end
 		elseif info then
 			byId[id] = info
-			if info.baseName then addLine(groups, info.baseName, id) end
+			count = count + 1
+			if info ~= old then changed = true end
 		end
 	end
-	if options.names then numberNames(distinguish(groups, byId), byId) end
-	analysisFailed = failed
-	return byId
+	if options.names and (changed or count ~= previous.count) then
+		local groups = {}
+		for id, info in pairs(byId) do addLine(groups, info.baseName, id) end
+		numberNames(distinguish(groups, byId), byId)
+	end
+	if #ids > 0 then
+		local operation = options.names and "Line naming" or options.cargo and "Cargo classification" or "Line classification"
+		report(operation, failure == nil, failure)
+	end
+	return byId, count
 end
 
 function M.classify(ids)
-	return snapshot(ids, {})
+	return (snapshot(ids, {}))
 end
 
 function M.classifyWithCargo(ids)
-	return snapshot(ids, { cargo = true })
+	return (snapshot(ids, { cargo = true }))
 end
 
-function M.generateNames(ids)
-	return snapshot(ids, { names = true })
+local last
+function M.generateNames(ids, player)
+	local options = {
+		names = true,
+		separator = settings.nameSeparator(),
+		codes = settings.vehicleCodes(),
+	}
+	local previous
+	local language = naming.languageKey()
+	if last and last.player == player and last.separator == options.separator and last.language == language then
+		previous = last
+	end
+	local lines, count = snapshot(ids, options, previous)
+	if player then
+		last = {player = player, separator = options.separator, language = language, lines = lines, count = count}
+	end
+	return lines
 end
 
 return M

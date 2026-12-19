@@ -1,6 +1,6 @@
 {
     "modId": "isnightmaredream_smart_line_namer",
-    "revision": 7,
+    "revision": 8,
     "severityAdd": "None",
     "severityRemove": "None",
     "cosmetic": true,
@@ -20,6 +20,29 @@
             "key": "line_colors",
             "name": "Line colors",
             "tooltip": "Color lines when you apply the Town - Vehicle - Route scheme: a hue per town (shade by vehicle), white for intercity, gray for freight.",
+            "uiType": "Button",
+            "values": [
+                "Off",
+                "On"
+            ],
+            "yearFrom": 0,
+            "yearTo": 0
+        },
+        {
+            "defaultIndex": 0,
+            "key": "name_separator",
+            "name": "Name separator",
+            "tooltip": "Separator between the town, vehicle and route parts of generated names. The default keeps the classic look: Gukovo · Bus: Center — North.",
+            "uiType": "Button",
+            "values": ["·", ":", "|"],
+            "yearFrom": 0,
+            "yearTo": 0
+        },
+        {
+            "defaultIndex": 0,
+            "key": "vehicle_codes",
+            "name": "Short vehicle codes",
+            "tooltip": "Use short vehicle codes like BU or EB instead of full vehicle names in generated names.",
             "uiType": "Button",
             "values": [
                 "Off",

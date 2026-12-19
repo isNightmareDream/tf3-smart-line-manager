@@ -33,5 +33,15 @@ function data()
 		backgroundColor1 = colors.BaseMedium,
 	})
 	add("Button!slm-group:hover", { backgroundColor1 = colors.AccentDark })
+	add("Button!slm-group-select", { padding = { 2, 6, 2, 6 } })
+	add("Button!slm-group-select:hover", { backgroundColor1 = colors.AccentDark })
+	add("Button!slm-group-select ImageView", { size = { 14, 14 } })
+	add("Button!slm-icon", { padding = { 2, 4, 2, 4 }, margin = { 0, 2, 0, 0 } })
+	add("Button!slm-icon:hover", { backgroundColor1 = colors.AccentDark })
+	add("Button!slm-icon ImageView", { size = { 16, 16 } })
+	-- The content wrapper passes the window sizing through and folds sections.
+	add("#menu.management R::SlmSectionToggles", { size = { -1, -1 }, gravity = { -1, -1 } })
+	add("R::SlmSectionToggles!slm-hide-vehicles R::VehicleManager", { size = { -1, 36 } })
+	add("R::SlmSectionToggles!slm-hide-stops R::LinePanel", { size = { -1, 36 } })
 	return result
 end

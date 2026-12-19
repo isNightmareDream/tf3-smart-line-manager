@@ -15,8 +15,11 @@ function M.position(entity)
 end
 
 function M.stopPosition(stop)
-	if stop.x then return stop.x, stop.y end
-	return M.position(stop.sg)
+	if not stop.positionChecked then
+		stop.x, stop.y = M.position(stop.sg)
+		stop.positionChecked = true
+	end
+	return stop.x, stop.y
 end
 
 function M.centerRadius(farthestDistance)

@@ -1,12 +1,20 @@
--- Adapt TF3's line table. Grouping and row order live in slm_group_rows.lua.
+-- Controls, cells and render state for the line manager.
 local react = ug_require "::/gui/main/react.lua"
 local builtin = ug_require "::/gui/main/builtin.lua"
 local groupRows = ug_require "/gui/slm_group_rows.lua"
 local settings = ug_require "/gui/slm_settings.lua"
+local report = ug_require("/gui/slm_log.lua").report
 
 local Mode = settings.Mode
 local REFRESH_SECONDS = 3
 local sessionModes = {}
+local ICONS = {
+	check = "::/gui/entity_window/icons/circle_check@2x.tga",
+	vehicles = "::/gui/entity_window/icons/relation_vehicle_train_bus@2x.tga",
+	stops = "::/gui/entity_window/icons/building_stations@2x.tga",
+	expand = "::/gui/entity_window/icons/expand@2x.tga",
+	collapse = "::/gui/entity_window/icons/collapse@2x.tga",
+}
 local options = {
 	{ mode = Mode.VEHICLE, label = "By vehicle" },
 	{ mode = Mode.TOWN, label = "By town" },
@@ -40,11 +48,33 @@ local function button(text, click)
 	}
 end
 
-local function toolbar(mode, selectMode, setAll)
+local function iconButton(id, image, tooltip, click)
+	return builtin.Button{
+		meta = { class = "slm-icon", id = id, tooltip = tooltip },
+		content = builtin.ImageView{ path = image, scaling = builtin.type.ImageViewScaling.AutoFit },
+		onClick = click,
+	}
+end
+
+local function toggleControl(sections, key, image, hideLabel, showLabel)
+	local tooltip = sections[key]:old() and showLabel or hideLabel
+	return iconButton("toggle-" .. key, image, tooltip, function()
+		local state = sections[key]
+		if state then state:set(not state:old()) end
+	end)
+end
+
+local function toolbar(mode, selectMode, setAll, allOpen, sections)
 	local controls = { selector(mode, selectMode) }
 	if setAll then
-		controls[2] = button(_("Expand all"), function() setAll(true) end)
-		controls[3] = button(_("Collapse all"), function() setAll(false) end)
+		controls[2] = iconButton("toggle-all",
+			allOpen and ICONS.collapse or ICONS.expand,
+			allOpen and _("Collapse all") or _("Expand all"),
+			function() setAll(not allOpen) end)
+	end
+	if sections then
+		controls[#controls + 1] = toggleControl(sections, "vehicles", ICONS.vehicles, _("Hide vehicles"), _("Show vehicles"))
+		controls[#controls + 1] = toggleControl(sections, "stops", ICONS.stops, _("Hide stops"), _("Show stops"))
 	end
 	return builtin.BoxLayout{
 		meta = { class = "slm-group-toolbar" },
@@ -53,12 +83,47 @@ local function toolbar(mode, selectMode, setAll)
 	}
 end
 
+-- Wraps the manager content and owns the section toggles. The line list keeps
+-- the reveal flag in sync, so hidden sections open for a single selected line.
+local sectionToggles = react.RegisterRecipe("SlmSectionToggles", function(p)
+	local sections = react.useRef({}):get()
+	local vehicles = react.useState(false)
+	local stops = react.useState(false)
+	local oneLine = react.useState(false)
+	sections.vehicles, sections.stops, sections.oneLine = vehicles, stops, oneLine
+	react.onUnmount(p.bind(sections))
+	local classes = {}
+	if vehicles:old() and not oneLine:old() then classes[#classes + 1] = "slm-hide-vehicles" end
+	if stops:old() and not oneLine:old() then classes[#classes + 1] = "slm-hide-stops" end
+	if #classes > 0 then react.setStyleClasses(table.unpack(classes))
+	else react.setStyleClasses(nil) end
+	return builtin.BoxLayout{
+		orientation = builtin.type.Orientation.Vertical,
+		children = { p.content },
+	}
+end)
+
 -- Existing cells retain userParam, so read the latest headers through a stable ref.
 local cell = react.RegisterRecipe("SmartLineGroupCell", function(params)
 	local cache = params.userParam.slm:get()
 	local header = cache.headers[params.rowKey]
 	if header then
-		return builtin.BoxLayout{ children = { button(header.text, header.click) } }
+		local function dispatch(action)
+			local current = cache.headers[params.rowKey]
+			if current and current[action] then current[action]() end
+		end
+		local children = { button(header.text, function() dispatch("click") end) }
+		if header.select then
+			children[#children + 1] = builtin.Button{
+				meta = { class = "slm-group-select", tooltip = _("Select all") },
+				content = builtin.ImageView{ path = ICONS.check, scaling = builtin.type.ImageViewScaling.AutoFit },
+				onClick = function() dispatch("select") end,
+			}
+		end
+		return builtin.BoxLayout{
+			orientation = builtin.type.Orientation.Horizontal,
+			children = children,
+		}
 	end
 	if params.rowKey < 0 then return builtin.BoxLayout{ children = {} } end
 
@@ -70,16 +135,12 @@ local cell = react.RegisterRecipe("SmartLineGroupCell", function(params)
 	return builtin.BoxLayout{ children = { entry } }
 end)
 
-local nativeColumn, nativeTable
 local function applyGrouping(params, cacheRef, mode, player, redraw)
 	local cache = cacheRef:get()
-	local ok, rows, headers, setAll = pcall(groupRows.build, params, cache, mode, player, redraw)
-	if not ok then
-		if not cache.failed then log.warning("[SLM] Keeping vanilla rows: " .. tostring(rows)) end
-		cache.failed = true
-		return nil
-	end
-	cache.failed = false
+	local ok, rows, headers, setAll, allOpen = pcall(groupRows.build, params, cache, mode, player, redraw)
+	report("Line grouping", ok, rows)
+	cache.failed = not ok
+	if not ok then return nil end
 	cache.headers = headers
 
 	-- Native sorting by row key would put every negative header before every line.
@@ -90,18 +151,23 @@ local function applyGrouping(params, cacheRef, mode, player, redraw)
 	params.rowKeys = rows
 	params.fnUserFilter = nil
 	params.initialSortColumn = { 1, true }
-	params.columns = { nativeColumn{
+	return setAll, {
 		name = _("Line groups"),
 		recipe = cell,
 		weight = 1.0,
 		getCompareValue = function(id) return position[id] or 0 end,
-	} }
-	return setAll
+	}, allOpen
 end
 
-local function lineManager(entry, ref, params)
+local function prepareList(entry, params, sections)
 	local player = api.engine.util.getPlayer()
 	local mode = sessionModes[player] or settings.groupingMode()
+	-- Keep the content wrapper's reveal flag in sync with the selection.
+	if sections then
+		local manager = params.userParam.commonParams.lineManagerStateRef:get()
+		local oneLine = #manager.lineListEntitiesSelected == 1
+		if sections.oneLine:old() ~= oneLine then sections.oneLine:set(oneLine) end
+	end
 	-- Keep the hook order unchanged even when switching to the native list.
 	local refresh = react.useState(false)
 	local cacheRef = react.useRef(nil)
@@ -142,49 +208,11 @@ local function lineManager(entry, ref, params)
 		sessionModes[player] = value
 		invalidate()
 	end
-	local setAll
+	local setAll, column, allOpen
 	if mode ~= Mode.OFF then
-		setAll = applyGrouping(params, cacheRef, mode, player, redraw)
+		setAll, column, allOpen = applyGrouping(params, cacheRef, mode, player, redraw)
 	end
-	return builtin.BoxLayout{
-		orientation = builtin.type.Orientation.Vertical,
-		children = { toolbar(mode, selectMode, setAll), nativeTable(ref, params) },
-	}
+	return toolbar(mode, selectMode, setAll, allOpen, sections), column
 end
 
-local function install()
-	if nativeTable then return end
-	nativeColumn, nativeTable = builtin.ColumnDesc, builtin.DataTable
-	local nativeWindow = builtin.Window
-	builtin.Window = function(...)
-		local params = ...
-		if type(params) == "table" and params.id == "menu.management" then
-			-- A full title bar gives the player a drag handle above the search field.
-			params.compact = false
-			params.title = _("Line Manager")
-			params.movable = true
-			params.resizable = true
-		end
-		return nativeWindow(...)
-	end
-
-	local originalEntry
-	-- TF3 keeps the line recipe file-local. Capture it when its column is built.
-	builtin.ColumnDesc = function(...)
-		local desc = ...
-		if type(desc) == "table" and desc.recipe and react.GetRecipeName(desc.recipe) == "LineAndDepotListEntry" then
-			originalEntry = desc.recipe
-		end
-		return nativeColumn(...)
-	end
-	builtin.DataTable = function(...)
-		local ref, params = ...
-		if not originalEntry or type(params) ~= "table" or type(params.userParam) ~= "table"
-			or not params.userParam.lineAndDepotListApi or not params.fnUserFilter then
-			return nativeTable(...)
-		end
-		return lineManager(originalEntry, ref, params)
-	end
-end
-
-return { install = install }
+return { sectionToggles = sectionToggles, prepareList = prepareList }

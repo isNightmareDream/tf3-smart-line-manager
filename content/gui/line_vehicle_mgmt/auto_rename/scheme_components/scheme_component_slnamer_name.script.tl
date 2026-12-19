@@ -3,10 +3,14 @@ local record LineInfo
 end
 
 local record Network
-	generateNames : function({Engine.Entity}) : {Engine.Entity : LineInfo}
+	generateNames : function({Engine.Entity}, Engine.Entity) : {Engine.Entity : LineInfo}
 end
 
 local network = ug_require "/gui/slm_network.lua" as Network
+local record Logger
+	report : function(string, boolean, any)
+end
+local logger = ug_require "/gui/slm_log.lua" as Logger
 
 -- Reuse rapid redraws. Finish a continuous batch of distinct IDs on one snapshot.
 local player : Engine.Entity = nil
@@ -27,7 +31,13 @@ end
 
 local function rebuildSnapshot(current : Engine.Entity)
 	local ids = api.engine.system.lineSystem.getLinesForPlayer(current)
-	lines = network.generateNames(ids)
+	local ok, result = pcall(network.generateNames, ids, current)
+	logger.report("Name preview", ok, result)
+	if ok then
+		lines = result as {Engine.Entity : LineInfo}
+	else
+		lines = {}
+	end
 	player = current
 	seen = {}
 	for __, id in ipairs(ids) do seen[id] = false end
