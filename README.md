@@ -2,7 +2,7 @@
 <p align="center"><strong>Group, name and color your lines in Transport Fever 3.</strong></p>
 
 <p align="center">
-  <a href="https://github.com/isNightmareDream/tf3-smart-line-manager/releases"><img src="https://img.shields.io/github/v/release/isNightmareDream/tf3-smart-line-manager?color=629DD9" alt="Release"></a>
+  <a href="https://github.com/isNightmareDream/tf3-smart-line-manager/releases/latest"><img src="https://img.shields.io/github/v/release/isNightmareDream/tf3-smart-line-manager?label=latest%20release&amp;logo=github&amp;color=629DD9&amp;cacheSeconds=300" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/game-Transport%20Fever%203-629DD9" alt="Transport Fever 3">
   <img src="https://img.shields.io/badge/languages-EN%20%7C%20RU-629DD9" alt="English, Russian">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT">
@@ -12,11 +12,15 @@
 
 Find every tram in York, jump straight to a line from its **Edit** button, or see which trucks carry coal. Smart Line Manager adds four views to the built-in Transport Fever 3 line manager. You can keep your own line names and colors, or preview new names for a whole selection and apply colors automatically.
 
-[Install](#installation) · [Browse lines](#line-groups) · [Find a line or depot](#find-a-line-or-depot) · [Window layout](#resize-the-window-and-hide-panels) · [Vehicle types](#vehicle-types) · [Rename lines](#automatic-names) · [Freight](#freight-routes) · [Colors](#line-colors) · [Development](#development)
+| Reference | Line Manager | Names and colors |
+|---|---|---|
+| [Installation](#installation) | [Browse line groups](#line-groups) | [Rename lines](#automatic-names) |
+| [Vehicle types](#vehicle-types) | [Find a line or depot](#find-a-line-or-depot) | [Freight routes](#freight-routes) |
+| [Development](#development) | [Resize and hide panels](#resize-the-window-and-hide-panels) | [Line colors](#line-colors) |
 
 ## Installation
 
-1. Search for **Smart Line Manager** in the [Transport Fever 3 mod browser](https://mod.io/g/transportfever3) or download the ZIP from [GitHub Releases](https://github.com/isNightmareDream/tf3-smart-line-manager/releases).
+1. Search for **Smart Line Manager** in the [Transport Fever 3 mod browser](https://mod.io/g/transportfever3) or download the mod ZIP from the [latest GitHub release](https://github.com/isNightmareDream/tf3-smart-line-manager/releases/latest).
 2. For a manual install, extract the ZIP and copy `isnightmaredream_smart_line_namer` into the game's `staging_area` directory.
 3. Enable **Smart Line Manager** in the game's mod settings. **Line groups** starts on **By vehicle**. **Line colors** starts off.
 
