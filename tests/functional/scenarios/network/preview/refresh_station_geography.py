@@ -12,23 +12,23 @@ class Scenario(vedro.Scenario):
             self.game.constructions[station] = -1
             self.game.names[station] = 'Square'
 
-    def when_previewing_the_lines(self):
-        self.name = self.game.rename(1)
-
-    def then_the_station_index_should_supply_both_lines(self):
-        assert self.name == 'York · Bus: Square'
-        assert self.game.geoReads.positions == 2
-        # One commercial and one industrial center for York.
-        assert self.game.geoReads.centers == 2
-
-    def and_new_coordinates_should_replace_the_fallback(self):
+    def when_coordinates_appear_and_a_construction_is_removed(self):
+        self.initial = self.game.rename(1)
+        self.reads = dict(self.game.geoReads)
         self.game.position(10002, 0, 0)
         self.game.position(10003, 0, 700)
         self.game.advance(250_000)
-        assert self.game.rename(1) == 'York · Bus: Center — North'
-
-    def and_a_removed_construction_should_no_longer_supply_a_label(self):
+        self.located = self.game.rename(1)
         self.game.constructions[10003] = None
         self.game.names[10003] = 'Garden'
         self.game.advance(250_000)
-        assert self.game.rename(1) == 'York · Bus: Center — Garden'
+        self.removed = self.game.rename(1)
+
+    def then_the_station_index_should_supply_both_lines(self):
+        assert self.initial == 'York · Bus 01: Square'
+        assert self.reads['positions'] == 2
+        assert self.reads['centers'] == 2
+
+    def and_the_preview_should_track_each_change(self):
+        assert self.located == 'York · Bus 01: Center — North'
+        assert self.removed == 'York · Bus 01: Square — Garden'

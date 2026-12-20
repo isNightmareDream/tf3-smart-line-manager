@@ -12,7 +12,7 @@ local record LineInfo
 end
 
 local record Network
-	generateNames : function({Engine.Entity}, Engine.Entity) : {Engine.Entity : LineInfo}
+	generateNames : function({Engine.Entity}, Engine.Entity, {Engine.Entity : string}) : {Engine.Entity : LineInfo}
 end
 
 local record Settings
@@ -60,7 +60,7 @@ local function scan()
 	local names : {Engine.Entity : string} = {}
 	local player = api.engine.util.getPlayer()
 	local ids = api.engine.system.lineSystem.getLinesForPlayer(player)
-	local lines : {Engine.Entity : LineInfo} = nil
+	local changed : {Engine.Entity} = {}
 	local palette : table = {}
 	local previous = player == lastPlayer and lastNames or nil
 	local attempted = false
@@ -69,10 +69,15 @@ local function scan()
 		local name = api.engine.util.getEntityName(line)
 		names[line] = name
 		if previous and name and previous[line] ~= name then
-			-- Only changed names need an analysis. Share it across the whole scan.
-			if not lines then lines = network.generateNames(ids, player) end
+			changed[#changed + 1] = line
+		end
+	end
+	if #changed > 0 then
+		-- Reuse the complete name map when reserving route numbers.
+		local lines = network.generateNames(ids, player, names)
+		for __, line in ipairs(changed) do
 			local info = lines[line]
-			if info and info.generatedName == name then
+			if info and info.generatedName == names[line] then
 				local ok, result = pcall(colorLine, line, info, palette) as (boolean, any)
 				if not ok or result then attempted = true end
 				if not ok and not failure then failure = "line " .. tostring(line) .. ": " .. tostring(result) end

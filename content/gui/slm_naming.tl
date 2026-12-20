@@ -1,7 +1,4 @@
---   Gukovo · Bus: Center — North        line inside one town
---   Gukovo · Bus: Loop                  circular line
---   Intercity · Train: Gukovo — Chekalin via Orel  line between towns
---   Gukovo · Truck: Mine — Plant (Coal) freight (cargo in parentheses)
+-- Build both sides of the route number before network-wide allocation.
 
 local record TownData
 	name : string
@@ -148,9 +145,9 @@ local function stationLabel(stop : Stop) : string
 	return stop.name
 end
 
-local function withVia(name : string, via : string) : string
+local function withVia(name : string, via : string, suffix : string) : string
 	local candidate = name .. " " .. _("via") .. " " .. via
-	if utf8Len(candidate) <= MAX_LINE_CHARS then return candidate end
+	if utf8Len(candidate .. (suffix or "")) <= MAX_LINE_CHARS then return candidate end
 	return nil
 end
 
@@ -173,10 +170,11 @@ local function landmarkPriority() : {string : integer}
 	return priority
 end
 
-local function landmarks(stops : {Stop}, base : string, priority : {string : integer}) : {string : integer}
+local function landmarks(stops : {Stop}, base : string, priority : {string : integer}, intercity : boolean) : {string : integer}
 	local ranks : {string : integer} = {}
 	for i = 2, #stops - 1 do
 		local label = stationLabel(stops[i])
+		if intercity then label = stops[i].town end
 		if label and not ranks[label] and not base:find(label, 1, true) then
 			local priorityClass = priority[label] or (#LANDMARK_ORDER + 1)
 			ranks[label] = priorityClass * #stops + i
@@ -210,9 +208,9 @@ local function localEnds(first : Stop, last : Stop) : string
 	return pair(a, b)
 end
 
-local function intercityRoute(last : Stop, order : {Stop}, counts : {Engine.Entity : integer}) : (string, string)
+local function intercityRoute(first : Stop, last : Stop, order : {Stop}, counts : {Engine.Entity : integer}) : (string, string)
 	-- Unassigned stops may precede the first known town.
-	local origin = order[1]
+	local origin = first.town and first or order[1]
 	local destination = last
 	if not last.town or last.townEntity == origin.townEntity then
 		destination = busiestTown(order, counts, origin.townEntity, nil)
@@ -223,38 +221,41 @@ end
 
 -- Recognize a return journey even if the final visit to the origin is
 -- implicit. A-B-C-B and A-B-C-B-A both turn around at C.
-local function turnaround(stops : {Stop}, intercity : boolean) : Stop
+local function turnaround(stops : {Stop}, intercity : boolean) : (Stop, Stop)
 	local n = #stops
 	if stops[1].sg == stops[n].sg then n = n - 1 end
-	if n < 2 or n % 2 ~= 0 or (intercity and not stops[1].townEntity) then return nil end
-	for i = 2, n // 2 do
-		local a, b = stops[i], stops[n + 2 - i]
-		if a.sg ~= b.sg and (not intercity or not a.townEntity or a.townEntity ~= b.townEntity) then return nil end
+	if n < 2 or n % 2 ~= 0 then return nil, nil end
+	local half = n // 2
+	for start = 1, half do
+		local a, b = stops[start], stops[start + half]
+		local symmetric = a.sg ~= b.sg and (not intercity or
+			(a.townEntity ~= nil and b.townEntity ~= nil and a.townEntity ~= b.townEntity))
+		if symmetric then
+			for offset = 1, half - 1 do
+				if stops[start + offset].sg ~= stops[(start - offset - 1) % n + 1].sg then
+					symmetric = false
+					break
+				end
+			end
+		end
+		if symmetric then
+			-- A shifted route has no designated origin.
+			if start > 1 and (intercity and a.town or a.name or "") > (intercity and b.town or b.name or "") then
+				return b, a
+			end
+			return a, b
+		end
 	end
-	local middle = stops[n // 2 + 1]
-	if not intercity and middle.sg ~= stops[1].sg then return middle end
-	if middle.townEntity and middle.townEntity ~= stops[1].townEntity then return middle end
-	return nil
+	return nil, nil
 end
 
 local function cargoSuffix(cargo : string) : string
 	return cargo and (" (" .. cargo .. ")") or ""
 end
 
--- Keep both ends readable even when the town or vehicle prefix has to go.
-local function formatRoute(group : string, vehicle : string, route : string, via : string, cargo : string, sep : string) : string
+local function formatRoute(group : string, vehicle : string, route : string, via : string, sep : string) : (string, string, string)
 	local head = group and (group .. townJunction(sep) .. vehicle) or vehicle
-	local suffix = cargoSuffix(cargo)
-	if not route then return head .. suffix end
-	local name = head .. routeJunction(sep) .. route
-	if via then
-		local detail = withVia(name, via)
-		if detail and utf8Len(detail .. suffix) <= MAX_LINE_CHARS then return detail .. suffix end
-	end
-	if utf8Len(name .. suffix) <= MAX_LINE_CHARS then return name .. suffix end
-	local compact = vehicle .. routeJunction(sep) .. route .. suffix
-	if utf8Len(compact) <= MAX_LINE_CHARS then return compact end
-	return route .. suffix
+	return head, route and (routeJunction(sep) .. route) or "", via
 end
 
 local function freightEnd(stop : Stop, intercity : boolean) : string
@@ -276,39 +277,44 @@ local function loopLabel(stops : {Stop}, originTown : string) : string
 	local loop = _("Loop")
 	if direction then loop = loop .. " " .. direction end
 	if originTown then return originTown .. " (" .. loop .. ")" end
+	for __, key in ipairs(LANDMARK_ORDER) do
+		local label = _(key)
+		for _, stop in ipairs(stops) do
+			if stop.name == label then return label .. " " .. loop end
+		end
+	end
 	return loop
 end
 
-local function baseName(vehicle : string, stops : {Stop}, order : {Stop}, counts : {Engine.Entity : integer}, cargo : string, source : integer, sep : string) : string
+local function baseName(vehicle : string, stops : {Stop}, order : {Stop}, counts : {Engine.Entity : integer}, source : integer, sep : string) : (string, string, string)
 	local first, last = stops[1], stops[#stops]
 	local intercity = #order >= 2
-	local group = intercity and _("Intercity") or first.town
+	local group = intercity and _("Intercity") or (order[1] and order[1].town)
 	if source then
 		local route = freightRoute(first, last, source, intercity)
-		if route then return formatRoute(group, vehicle, route, nil, cargo, sep) end
+		if route then return formatRoute(group, vehicle, route, nil, sep) end
 	end
 
-	local turn = turnaround(stops, intercity)
+	local origin, turn = turnaround(stops, intercity)
 	if turn then
-		last = turn
+		first, last = origin, turn
 	else
 		local loop = loopLabel(stops, intercity and order[1].town or nil)
-		if loop then return formatRoute(group or stationLabel(first), vehicle, loop, nil, cargo, sep) end
+		if loop then return formatRoute(group or stationLabel(first), vehicle, loop, nil, sep) end
 	end
 	if intercity then
-		local route, via = intercityRoute(last, order, counts)
-		return formatRoute(group, vehicle, route, via, cargo, sep)
+		local route, via = intercityRoute(first, last, order, counts)
+		return formatRoute(group, vehicle, route, via, sep)
 	end
 	if group then
-		return formatRoute(group, vehicle, localEnds(first, last), nil, cargo, sep)
+		return formatRoute(group, vehicle, localEnds(first, last), nil, sep)
 	end
-	local origin, other = stationLabel(first), last.town or stationLabel(last)
-	local head = origin and (origin .. townJunction(sep) .. vehicle) or vehicle
-	if other and other ~= origin then head = head .. DASH .. other end
-	return head .. cargoSuffix(cargo)
+	local place, other = stationLabel(first), last.town or stationLabel(last)
+	local head = place and (place .. townJunction(sep) .. vehicle) or vehicle
+	return head, other and other ~= place and (DASH .. other) or "", nil
 end
 
 return {
-	cleanName = cleanName, baseName = baseName, withVia = withVia,
+	cleanName = cleanName, baseName = baseName, withVia = withVia, cargoSuffix = cargoSuffix,
 	landmarkPriority = landmarkPriority, landmarks = landmarks, languageKey = languageKey,
 }

@@ -30,4 +30,4 @@ class Scenario(vedro.Scenario):
         self.response = NetworkApi(self.game).preview_name(line_id=1)
 
     def then_it_should_show_the_cargo_route(self):
-        assert self.response == LineNameSchema % f'York · Truck: {self.route} (Coal)'
+        assert self.response == LineNameSchema % f'York · Truck 01: {self.route} (Coal)'

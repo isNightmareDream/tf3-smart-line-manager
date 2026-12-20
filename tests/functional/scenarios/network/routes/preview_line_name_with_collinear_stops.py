@@ -15,7 +15,7 @@ class Scenario(vedro.Scenario):
 
     subject = 'preview line name with collinear stops (closed={closed})'
 
-    @vedro.params(True, 'Loop')
+    @vedro.params(True, 'Port Loop')
     @vedro.params(False, 'Center — Port')
     def __init__(self, closed, route):
         self.closed, self.route = closed, route
@@ -27,4 +27,4 @@ class Scenario(vedro.Scenario):
         self.response = NetworkApi(self.game).preview_name(line_id=1)
 
     def then_it_should_omit_the_direction_arrow(self):
-        assert self.response == LineNameSchema % f'York · Bus: {self.route}'
+        assert self.response == LineNameSchema % f'York · Bus 01: {self.route}'

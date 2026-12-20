@@ -55,10 +55,17 @@ local function primeExpanded()
 	expand(true)
 	build()
 end
-local function visible(expected)
+local function visible(expected, matches)
 	return function(rows)
-		local n = 0
-		for _, id in ipairs(rows) do if id > 0 then n = n + 1 end end
+		local n, seen = 0, {}
+		for _, id in ipairs(rows) do
+			assert(not seen[id], "duplicate row " .. id)
+			seen[id] = true
+			if id > 0 then
+				assert(game.routes[id] and (not matches or matches(id)), "unexpected line " .. id)
+				n = n + 1
+			end
+		end
 		assert(#rows > 0 and n == expected)
 	end
 end
@@ -69,10 +76,11 @@ for id, info in pairs(generate()) do generated[id] = info.generatedName end
 local function updateNames() return network.generateNames(ids, 1) end
 local function changeRoute()
 	local stops = game.routes[1].stops
-	local original = stops[2]
-	stops[2] = game.routes[6].stops[2]
-	updateNames()
-	stops[2] = original
+	local original = stops[4]
+	stops[4] = game.routes[6].stops[4]
+	local changed = updateNames()
+	assert(changed[1].generatedName ~= generated[1], "the temporary endpoint change was ignored")
+	stops[4] = original
 end
 local function sameNames(result)
 	for id, name in pairs(generated) do assert(result[id].generatedName == name) end
@@ -112,7 +120,7 @@ local cases = {
 	{label="Groups (cached)", prepare=prime, run=build, check=visible(0)},
 	{label="Expand all", prepare=prime, run=function() expand(true); return build() end, check=visible(line_count)},
 	{label="Expanded (cached)", prepare=primeExpanded, run=build, check=visible(line_count)},
-	{label="Filter 50%", prepare=function() prime(); params.fnUserFilter = half end, run=build, check=visible(line_count // 2)},
+	{label="Filter 50%", prepare=function() prime(); params.fnUserFilter = half end, run=build, check=visible(line_count // 2, half)},
 	{label="Palette (rebuild)", prepare=primeSmallerMap, run=game.palette, check=checkPalette},
 	{label="Palette (cached)", prepare=game.palette, run=game.palette, check=checkPalette},
 	{label="Colors (idle)", prepare=prepareColors(0), run=scan, check=function(n) assert(n == 0) end},

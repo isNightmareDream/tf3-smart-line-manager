@@ -18,7 +18,7 @@ class Scenario(vedro.Scenario):
 
     def given_precolored_line(self):
         self.game = precolored_line_with_the_suggested_name(
-            name='York · Bus: Center — North 2',
+            name='York · Bus 02: Center — North',
             color=(0.85, 0.1275, 0.1275),
         )
 

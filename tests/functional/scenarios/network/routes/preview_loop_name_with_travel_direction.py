@@ -29,4 +29,4 @@ class Scenario(vedro.Scenario):
         self.response = NetworkApi(self.game).preview_name(line_id=1)
 
     def then_it_should_show_the_direction(self):
-        assert self.response == LineNameSchema % f'York · Bus: Loop {self.arrow}'
+        assert self.response == LineNameSchema % f'York · Bus 01: Center Loop {self.arrow}'

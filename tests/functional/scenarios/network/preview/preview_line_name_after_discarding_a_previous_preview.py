@@ -22,7 +22,7 @@ class Scenario(vedro.Scenario):
         self.response = NetworkApi(self.game).preview_name(line_id=1)
 
     def then_it_should_suggest_a_line_name(self):
-        assert self.response == LineNameSchema % 'York · Bus: Center — North'
+        assert self.response == LineNameSchema % 'York · Bus 01: Center — North'
 
     def and_it_should_not_send_any_commands(self):
         assert fetched_network_stats(self.game) == NetworkStatsSchema % {'commands': 0}

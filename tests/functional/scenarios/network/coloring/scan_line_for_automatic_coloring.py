@@ -17,7 +17,7 @@ class Scenario(vedro.Scenario):
     subject = 'scan line for automatic coloring'
 
     def given_new_line_with_generated_name(self):
-        self.game = created_network_for_coloring(initial_scan=True, name='York · Bus: Center — North 2')
+        self.game = created_network_for_coloring(initial_scan=True, name='York · Bus 02: Center — North')
 
     def when_scan_lines(self):
         NetworkApi(self.game).scan_lines()

@@ -16,9 +16,9 @@ class Scenario(vedro.Scenario):
 
     subject = 'preview line name with short vehicle codes ({case})'
 
-    @vedro.params('bus', VehicleType.BUS, 'York · BU: Center — North')
-    @vedro.params('electric bus', VehicleType.ELECTRIC_BUS, 'York · EB: Center — North')
-    @vedro.params('helicopter', VehicleType.HELICOPTER, 'York · HE: Center — North')
+    @vedro.params('bus', VehicleType.BUS, 'York · BU01: Center — North')
+    @vedro.params('electric bus', VehicleType.ELECTRIC_BUS, 'York · EB01: Center — North')
+    @vedro.params('helicopter', VehicleType.HELICOPTER, 'York · HE01: Center — North')
     def __init__(self, case, fleet, expected):
         self.case = case
         self.fleet = fleet

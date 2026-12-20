@@ -30,4 +30,4 @@ class Scenario(vedro.Scenario):
         self.response = NetworkApi(self.game).preview_name(line_id=1)
 
     def then_it_should_include_the_best_landmark(self):
-        assert self.response == LineNameSchema % f'York · Bus: West — East via {self.landmark}'
+        assert self.response == LineNameSchema % f'York · Bus 01: West — East via {self.landmark}'

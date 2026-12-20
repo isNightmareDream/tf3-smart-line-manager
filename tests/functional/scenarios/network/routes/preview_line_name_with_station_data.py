@@ -20,12 +20,12 @@ class Scenario(vedro.Scenario):
 
     subject = 'preview line name with station data ({case})'
 
-    @vedro.params('a shared station', created_network_with_shared_station, 'York · Bus: Center — North')
-    @vedro.params('a nearby town', created_network_with_nearby_town, 'Intercity · Bus: Leeds — York')
+    @vedro.params('a shared station', created_network_with_shared_station, 'York · Bus 01: Center — North')
+    @vedro.params('a nearby town', created_network_with_nearby_town, 'Intercity · Bus 01: Leeds — York')
     @vedro.params(
-        'an unindexed industry', created_network_with_industry_stop, 'Intercity · Bus: Leeds — York'
+        'an unindexed industry', created_network_with_industry_stop, 'Intercity · Bus 01: Leeds — York'
     )
-    @vedro.params('a reserved place', created_network_with_numbered_places, 'Leeds · Bus: North — North 3')
+    @vedro.params('a reserved place', created_network_with_numbered_places, 'Leeds · Bus 01: North — North 3')
     def __init__(self, case, create_network, expected):
         self.case = case
         self.create_network = create_network

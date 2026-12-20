@@ -6,6 +6,7 @@ from contexts.network import created_network_with_lines
 @vedro.context
 def created_line_with_district(x, y):
     game = created_network_with_lines(count=1)
+    game.names[10002], game.names[10003] = 'Bus Stop 1', 'Bus Stop 2'
     game.position(10002, 0, 0)
     game.position(10003, x, y)
     game.constructions[10002] = game.constructions[10003] = -1
@@ -13,8 +14,8 @@ def created_line_with_district(x, y):
 
 
 @vedro.context
-def created_line_around_square(clockwise, closed):
-    game = created_network_with_lines(count=1)
+def created_line_around_square(clockwise, closed, count=1):
+    game = created_network_with_lines(count=count)
     corners = [(0, 0), (0, 800), (800, 800), (800, 0)]
     for i, (x, y) in enumerate(corners, start=1):
         station = 10001 + i
@@ -49,7 +50,7 @@ def created_lines_with_shared_endpoints():
 def applied_landmark_name():
     game = created_lines_with_shared_endpoints()
     game.tick()
-    game.names[2] = 'York · Bus: West — East via Center'
+    game.names[2] = 'York · Bus 02: West — East via Center'
     return game
 
 

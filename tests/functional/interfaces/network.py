@@ -14,6 +14,11 @@ class NetworkApi(vedro.Interface):
         """Preview the suggested name without applying it."""
         return self.game.rename(line_id)
 
+    def preview_names(self, line_ids) -> list[str]:
+        """Request names in the supplied order and return them in line ID order."""
+        names = {line_id: self.preview_name(line_id) for line_id in line_ids}
+        return [names[line_id] for line_id in sorted(names)]
+
     def complete_preview(self, line_id: int, names: dict) -> list:
         """Preview the final line and return the full selection in line ID order."""
         by_id = {**names, line_id: self.preview_name(line_id)}

@@ -44,4 +44,4 @@ class Scenario(vedro.Scenario):
         self.response = NetworkApi(self.game).preview_name(line_id=1)
 
     def then_it_should_name_the_transport(self):
-        assert self.response == LineNameSchema % f'York · {self.expected}: Center — North'
+        assert self.response == LineNameSchema % f'York · {self.expected} 01: Center — North'

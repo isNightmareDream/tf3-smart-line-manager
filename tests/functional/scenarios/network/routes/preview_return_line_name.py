@@ -15,29 +15,31 @@ class Scenario(vedro.Scenario):
 
     subject = 'preview return line name ({case})'
 
-    @vedro.params('explicit return', 'York', 'Hull', True, 'Intercity · Bus: York — Hull via Leeds')
-    @vedro.params('implicit return', 'York', 'Hull', False, 'Intercity · Bus: York — Hull via Leeds')
+    @vedro.params('explicit return', 'York', 'Hull', True, 'Intercity · Bus 01: York — Hull via Leeds')
+    @vedro.params('implicit return', 'York', 'Hull', False, 'Intercity · Bus 01: York — Hull via Leeds')
+    @vedro.params('45 characters', 'Zürich', 'Málaga', True, 'Intercity · Bus 01: Zürich — Málaga via Leeds')
+    @vedro.params('46 characters', 'Zürich', 'München', True, 'Intercity · Bus 01: Zürich — München')
+    @vedro.params('no via', 'Zürich', 'San Luis Obispo', True, 'Intercity · Bus 01: Zürich — San Luis Obispo')
     @vedro.params(
-        '45 characters', 'Zürich', 'København', True, 'Intercity · Bus: Zürich — København via Leeds'
+        'keep prefix',
+        'Mönchengladbach',
+        'San Luis Obispo',
+        True,
+        'Intercity · Bus 01: Mönchengladbach — San Luis Obispo',
     )
-    @vedro.params('46 characters', 'Zürich', 'Düsseldorf', True, 'Intercity · Bus: Zürich — Düsseldorf')
-    @vedro.params('no via', 'Zürich', 'San Luis Obispo', True, 'Intercity · Bus: Zürich — San Luis Obispo')
     @vedro.params(
-        'no prefix', 'Mönchengladbach', 'San Luis Obispo', True, 'Bus: Mönchengladbach — San Luis Obispo'
-    )
-    @vedro.params(
-        'vehicle and endpoints fit exactly',
+        'keep long town names',
         'Saint-Rémy-de-Provence',
         'San Luis Obispo',
         True,
-        'Bus: Saint-Rémy-de-Provence — San Luis Obispo',
+        'Intercity · Bus 01: Saint-Rémy-de-Provence — San Luis Obispo',
     )
     @vedro.params(
-        'ends only',
+        'keep both ends',
         'Saint-Rémy-de-Provence',
         'Frankfurt (Oder)',
         True,
-        'Saint-Rémy-de-Provence — Frankfurt (Oder)',
+        'Intercity · Bus 01: Saint-Rémy-de-Provence — Frankfurt (Oder)',
     )
     def __init__(self, case, origin, destination, closed, expected):
         self.case, self.origin, self.destination = case, origin, destination

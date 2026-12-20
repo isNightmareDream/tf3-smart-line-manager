@@ -10,7 +10,7 @@ class Scenario(vedro.Scenario):
     Two bus lines share their endpoints. Their intermediate stops are either shared or have long names.
     The player previews the suggested name for the second line.
 
-    Expected result: the second line's name ends with a numeric suffix.
+    Expected result: the route number distinguishes the second line.
     """
 
     subject = 'preview duplicate line name when no landmark is suitable ({case})'
@@ -27,4 +27,4 @@ class Scenario(vedro.Scenario):
         self.response = NetworkApi(self.game).preview_name(line_id=2)
 
     def then_it_should_number_the_line(self):
-        assert self.response == LineNameSchema % 'York · Bus: West — East 2'
+        assert self.response == LineNameSchema % 'York · Bus 02: West — East'

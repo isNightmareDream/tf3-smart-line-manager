@@ -13,42 +13,28 @@ class Scenario(vedro.Scenario):
             self.ids[i] = 10000 + i
             self.game.townCenter(self.ids[i], i * i % 17, i % 3)
         self.initial = dict(self.game.palette())
-        assert [self.initial[self.ids[i]] for i in range(1, 15)] == [
-            0,
-            6,
-            3,
-            9,
-            1,
-            2,
-            11,
-            4,
-            7,
-            1,
-            9,
-            10,
-            5,
-            8,
-        ]
 
-    def when_enumeration_order_changes(self):
+    def when_towns_are_reordered_replaced_and_added(self):
         self.ids[1], self.ids[7] = self.ids[7], self.ids[1]
         self.repeated = dict(self.game.palette())
+        self.center_reads = self.game.geoReads.centers
+        self.ids[14] = 10015
+        self.game.townCenter(10015, 0, 0)
+        self.replaced = dict(self.game.palette())
+        self.ids[15] = 10016
+        self.game.townCenter(10016, 0, 0)
+        self.expanded = dict(self.game.palette())
 
     def then_no_centers_should_be_read_again(self):
+        hues = [0, 6, 3, 9, 1, 2, 11, 4, 7, 1, 9, 10, 5, 8]
+        assert self.initial == dict(enumerate(hues, start=10001))
         assert self.repeated == self.initial
-        assert self.game.geoReads.centers == 14
+        assert self.center_reads == 14
 
     def and_a_replacement_with_the_same_count_should_refresh_the_palette(self):
-        self.ids[14] = 10015
-        updated = dict(self.game.palette())
-        assert 10014 not in updated
-        assert 10015 in updated
-        for town in range(10001, 10014):
-            assert updated[town] == self.initial[town]
+        expected = self.initial.copy()
+        del expected[10014]
+        assert self.replaced == {**expected, 10015: 4}
 
     def and_a_new_town_should_preserve_existing_hues(self):
-        previous = dict(self.game.palette())
-        self.ids[15] = 10016
-        updated = dict(self.game.palette())
-        assert 10016 in updated
-        assert all(updated[town] == hue for town, hue in previous.items())
+        assert self.expanded == {**self.replaced, 10016: 8}

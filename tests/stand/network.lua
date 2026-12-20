@@ -29,6 +29,7 @@ local geoReads = {names = 0, positions = 0, centers = 0}
 local stationTowns = { [10002]=10001, [10003]=10001, [10004]=10001, [10005]=10006 }
 local player = 1
 local fleet = {"Bus"}
+local lineFleets = {}
 local fleetReads = {maps = 0, lines = 0}
 local passengerId = 0
 local vehicles = {
@@ -101,6 +102,7 @@ api = {
 				return { color = { x = lineColors[id][1], y = lineColors[id][2], z = lineColors[id][3] } }
 			end
 			if kind == 6 and id == 20008 then return { fileName="::/industries/coal_mine/main" } end
+			if kind == 6 and id == 20009 then return { fileName="::/stations/rail/main" } end
 			if kind == 7 then
 				geoReads.positions = geoReads.positions + 1
 				if positions[id] then return {bbox={min=positions[id], max=positions[id]}} end
@@ -126,12 +128,12 @@ api = {
 					fleetReads.maps = fleetReads.maps + 1
 					if fleetReads.fail then error("fleet map unavailable") end
 					local map = {}
-					for _, id in ipairs(ids) do map[id] = fleet end
+					for _, id in ipairs(ids) do map[id] = lineFleets[id] or fleet end
 					return map
 				end,
-				getLineVehicles = function()
+				getLineVehicles = function(id)
 					fleetReads.lines = fleetReads.lines + 1
-					return fleet
+					return lineFleets[id] or fleet
 				end,
 			},
 		},
@@ -181,6 +183,7 @@ return {
 		return entries
 	end,
 	failColor = function(id) failedColorLine = id end,
+	setLineFleet = function(id, ...) lineFleets[id] = {...} end,
 	failStationMap = function()
 		local original = api.engine.system.stationSystem.getStation2TownMap
 		api.engine.system.stationSystem.getStation2TownMap = function() error("station map unavailable") end

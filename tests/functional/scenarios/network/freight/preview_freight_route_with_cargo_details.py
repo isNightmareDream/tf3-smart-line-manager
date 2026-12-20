@@ -21,16 +21,16 @@ class Scenario(vedro.Scenario):
 
     subject = 'preview freight route with cargo details ({case})'
 
-    @vedro.params('single product', created_freight_line_from_mine, 'Intercity · Truck: Mine → York')
-    @vedro.params('intercity', created_intercity_coal_line, 'Intercity · Truck: Leeds → York (Coal)')
+    @vedro.params('single product', created_freight_line_from_mine, 'Intercity · Truck 01: Mine → York')
+    @vedro.params('intercity', created_intercity_coal_line, 'Intercity · Truck 01: Leeds → York (Coal)')
     @vedro.params(
-        'three stops', created_freight_line_with_intermediate_stop, 'York · Truck: Depot — Port (Coal)'
+        'three stops', created_freight_line_with_intermediate_stop, 'York · Truck 01: Depot — Port (Coal)'
     )
     @vedro.params(
-        'tied cargo', created_freight_line_with_tied_cargos, 'York · Truck: Port → Depot (Coal, +1)'
+        'tied cargo', created_freight_line_with_tied_cargos, 'York · Truck 01: Port → Depot (Coal, +1)'
     )
     @vedro.params(
-        'most stops', created_freight_line_with_two_cargos, 'York · Truck: Center — North (Grain, +1)'
+        'most stops', created_freight_line_with_two_cargos, 'York · Truck 01: Center — North (Grain, +1)'
     )
     def __init__(self, case, create_line, expected):
         self.case, self.create_line, self.expected = case, create_line, expected

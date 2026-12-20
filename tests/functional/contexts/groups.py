@@ -66,14 +66,6 @@ def hidden_sections_with_one_selected_line():
 
 
 @vedro.context
-def hidden_sections_with_cleared_selection():
-    manager = hidden_sections_with_one_selected_line()
-    manager.rows()
-    manager.ui.clearSelection()
-    return manager
-
-
-@vedro.context
 def hidden_sections_with_two_selected_lines():
     manager = created_line_manager()
     manager.press('toggle-vehicles')

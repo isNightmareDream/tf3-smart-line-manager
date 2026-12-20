@@ -23,11 +23,11 @@ class Scenario(vedro.Scenario):
 
     def then_it_should_generate_unique_names(self):
         assert self.response == LineNamesSchema % [
-            'York · Bus: Center — North',
-            'York · Bus: Center — North 3',
-            'York · Bus: Center — North 2',
+            'York · Bus 01: Center — North',
+            'York · Bus 02: Center — North',
+            'York · Bus 03: Center — North 2',
             'Manual 4',
-            *(f'York · Bus: Center — North {suffix}' for suffix in range(4, 1000)),
+            *(f'York · Bus {number:02}: Center — North' for number in range(4, 1000)),
         ]
 
     def and_it_should_build_the_station_index_once(self):

@@ -2,6 +2,7 @@
 --
 -- Place, by priority:
 --   industry stop           -> short industry name, e.g. Coal Mine
+--   distinct station name   -> keep the name without its town prefix
 --   airport / port          -> Airport / Port
 --   nearest rail station    -> Railway Station (others: by location)
 --   nearest bus terminal    -> Bus Station (others: by location)
@@ -13,6 +14,7 @@
 -- to their own town.
 
 local geography = ug_require "/gui/slm_geography.lua"
+local naming = ug_require "/gui/slm_naming.tl"
 local report = ug_require("/gui/slm_log.lua").report
 local INDUSTRIAL_SHARE = 0.75  -- industrial zone radius relative to the center radius
 
@@ -186,17 +188,30 @@ local function decideTown(town, stations, data)
 	local radius = townRadius(stations, center)
 	local mainRail = closestStation(stations, center, "rail")
 	local mainTerminal = closestStation(stations, center, "terminal")
+	local labels = {}
+	for _, station in ipairs(stations) do
+		local name = naming.cleanName(api.engine.util.getEntityName(station.sg), data.name)
+		if name and name ~= data.name and not name:match("^Bus Stop %d+$") and not name:match("^Stop %d+$")
+			and not name:match("^Station %d+$") and not name:match("^%d+$") then
+			station.label = name
+			labels[name] = (labels[name] or 0) + 1
+		end
+	end
 
 	local function place(station)
 		if station.kind == "industry" then
 			local name = industryName(station.industry) or station.fallback
 			if name then return name end
 		end
+		if station.label and labels[station.label] == 1 then return station.label end
 		if station.kind == "air" then return tr("Airport") end
 		if station.kind == "water" then return tr("Port") end
 		if station == mainRail then return tr("RailStation") end
 		if station == mainTerminal then return tr("BusStation") end
 		if not station.x or not center then return nil end
+		if station.kind == "rail" then
+			return tr(geography.direction(station.x - center.x, station.y - center.y)) .. " " .. tr("MainStation")
+		end
 		if math.sqrt(distanceSquared(station, center)) < radius then return tr("Center") end
 		if industrial and math.sqrt(distanceSquared(station, industrial)) < radius * INDUSTRIAL_SHARE then
 			return tr("IndustrialZone")
@@ -218,7 +233,20 @@ local function classifyGroup(sg, station2town, constructions, towns)
 		local ok, entity = pcall(api.engine.system.streetConnectorSystem.getConstructionEntityForStation, st)
 		if ok then con = entity end
 	end
-	return classify(sg, st, con, station2town, towns)
+	local info = classify(sg, st, con, station2town, towns)
+	if not info.town then
+		for i = 2, #group.stations do
+			local other = group.stations[i]
+			if valid(station2town[other]) then
+				info.town = station2town[other]
+				if towns and not towns[info.town] then
+					towns[info.town] = {name = api.engine.util.getEntityName(info.town)}
+				end
+				break
+			end
+		end
+	end
+	return info
 end
 
 function M.groupTown(sg, station2town)

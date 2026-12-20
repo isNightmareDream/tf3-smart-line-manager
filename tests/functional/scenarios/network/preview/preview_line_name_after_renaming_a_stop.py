@@ -15,9 +15,9 @@ class Scenario(vedro.Scenario):
 
     subject = 'preview line name after renaming a stop ({reason})'
 
-    @vedro.params('cached preview', 1, 100_000, 'York · Bus: Center — North')
-    @vedro.params('expired preview', 1, 250_000, 'York · Bus: Center — Harbor')
-    @vedro.params('another line after expiry', 2, 500_000, 'York · Bus: Center — Harbor 2')
+    @vedro.params('cached preview', 1, 100_000, 'York · Bus 01: Center — North')
+    @vedro.params('expired preview', 1, 250_000, 'York · Bus 01: Center — Harbor')
+    @vedro.params('another line after expiry', 2, 500_000, 'York · Bus 02: Center — Harbor')
     def __init__(self, reason, line, delay, expected):
         self.reason = reason
         self.line = line

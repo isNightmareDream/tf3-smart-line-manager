@@ -20,7 +20,7 @@ class Scenario(vedro.Scenario):
         self.previous_commands = [
             {'type': CommandType.COLOR, 'lineId': 2, 'color': [0.85, 0.1275, 0.1275]},
         ]
-        self.game = scanned_new_line(name='York · Bus: Center — North 2')
+        self.game = scanned_new_line(name='York · Bus 02: Center — North')
 
     def when_scan_lines(self):
         NetworkApi(self.game).scan_lines()

@@ -36,4 +36,4 @@ class Scenario(vedro.Scenario):
         self.response = NetworkApi(self.game).preview_name(line_id=1)
 
     def then_it_should_include_the_route(self):
-        assert self.response == LineNameSchema % f'Intercity · Bus: {self.expected}'
+        assert self.response == LineNameSchema % f'Intercity · Bus 01: {self.expected}'

@@ -16,9 +16,11 @@ class Scenario(vedro.Scenario):
     def given_hidden_vehicle_section(self):
         self.manager = created_line_manager()
         self.manager.press('toggle-vehicles')
+        self.hidden = self.manager.applied_classes()
 
     def when_show_vehicles(self):
         self.manager.press('toggle-vehicles')
 
     def then_it_should_drop_the_hidden_flag(self):
+        assert self.hidden == ['slm-hide-vehicles']
         assert self.manager.applied_classes() == []

@@ -32,7 +32,7 @@
             "defaultIndex": 0,
             "key": "name_separator",
             "name": "Name separator",
-            "tooltip": "Separator between the town, vehicle and route parts of generated names. The default keeps the classic look: Gukovo · Bus: Center — North.",
+            "tooltip": "Separator between the town, vehicle and route parts of generated names. Example: York · Bus 01: Center — North.",
             "uiType": "Button",
             "values": ["·", ":", "|"],
             "yearFrom": 0,

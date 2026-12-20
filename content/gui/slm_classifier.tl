@@ -32,7 +32,9 @@ local record LineInfo
 	town : Engine.Entity
 	vehicle : string
 	townName : string
-	baseName : string
+	head : string
+	tail : string
+	via : string
 	route : {Stop}
 	label : string
 	source : integer
@@ -41,7 +43,7 @@ end
 
 local record Naming
 	cleanName : function(string, string) : string
-	baseName : function(string, {Stop}, {Stop}, {Engine.Entity : integer}, string, integer, string) : string
+	baseName : function(string, {Stop}, {Stop}, {Engine.Entity : integer}, integer, string) : (string, string, string)
 end
 local naming = ug_require "/gui/slm_naming.tl" as Naming
 
@@ -124,8 +126,13 @@ local function resolveStop(sg : Engine.Entity, index : StationIndex) : Stop
 	if not stop.townEntity then
 		local comp = api.engine.getComponent(sg, api.type.ComponentType.STATION_GROUP) as Engine.Component.StationGroup
 		if comp and comp.stations and #comp.stations > 0 then
-			local te = index.byStation[comp.stations[1]]
-			if te and api.engine.entityExists(te) then stop.townEntity = te end
+			for _, station in ipairs(comp.stations) do
+				local te = index.byStation[station]
+				if te and api.engine.entityExists(te) then
+					stop.townEntity = te
+					break
+				end
+			end
 		end
 	end
 	local town = stop.townEntity
@@ -363,7 +370,7 @@ local function analyze(lineEntity : Engine.Entity, index : StationIndex, previou
 	}
 	if options.names then
 		info.route, info.label, info.cargo, info.source = stops, label, cargo, source
-		info.baseName = naming.baseName(label, stops, order, counts, cargo, source, options.separator or "·")
+		info.head, info.tail, info.via = naming.baseName(label, stops, order, counts, source, options.separator or "·")
 	end
 	if options.cargo then info.cargo = cargo end
 	return info
@@ -372,4 +379,5 @@ end
 return {
 	stationIndex = stationIndex,
 	analyze = analyze,
+	vehicleCodes = VEHICLE_CODES,
 }

@@ -31,7 +31,7 @@ class Scenario(vedro.Scenario):
         }
 
     def and_it_should_keep_the_suggested_name(self):
-        assert self.response == LineNameSchema % 'York · Bus: Center — North'
+        assert self.response == LineNameSchema % 'York · Bus 01: Center — North'
 
     def and_it_should_read_the_fleet_in_one_call(self):
         assert self.game.fleetReads.maps == 1

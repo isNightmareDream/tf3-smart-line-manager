@@ -27,4 +27,6 @@ class Scenario(vedro.Scenario):
         self.response = NetworkApi(self.game).preview_name(line_id=self.line_id)
 
     def then_it_should_show_the_distinct_stop(self):
-        assert self.response == LineNameSchema % f'York · Bus: West — East via {self.landmark}'
+        assert (
+            self.response == LineNameSchema % f'York · Bus {self.line_id:02}: West — East via {self.landmark}'
+        )

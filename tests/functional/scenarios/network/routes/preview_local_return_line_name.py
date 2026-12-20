@@ -33,5 +33,5 @@ class Scenario(vedro.Scenario):
         self.response = NetworkApi(self.game).preview_name(line_id=1)
 
     def then_it_should_include_the_turnaround_stop(self):
-        expected = 'York · Bus: Center — Port' if self.assigned else 'Center · Bus — Port'
+        expected = 'York · Bus 01: Center — Port' if self.assigned else 'Center · Bus 01 — Port'
         assert self.response == LineNameSchema % expected

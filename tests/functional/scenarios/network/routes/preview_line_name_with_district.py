@@ -33,4 +33,4 @@ class Scenario(vedro.Scenario):
         self.response = NetworkApi(self.game).preview_name(line_id=1)
 
     def then_it_should_show_the_district(self):
-        assert self.response == LineNameSchema % f'York · Bus: Center — {self.direction}'
+        assert self.response == LineNameSchema % f'York · Bus 01: Center — {self.direction}'

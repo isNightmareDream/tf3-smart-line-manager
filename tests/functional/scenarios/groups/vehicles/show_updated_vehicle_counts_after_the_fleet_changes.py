@@ -16,14 +16,23 @@ class Scenario(vedro.Scenario):
 
     def given_opened_manager_with_resized_fleet(self):
         self.manager = resized_fleet_on_first_line()
+        self.before = self.manager.rows()
+        self.initial_reads = self.manager.ui.observed.fleetReads
 
     def when_refresh_timer_fires(self):
-        assert self.manager.rows()[0] == '+  Buses  (3)  ·  3  veh.'
-        assert self.manager.ui.observed.fleetReads == 1
         self.manager.refresh()
         self.response = self.manager.rows()
 
-    def then_it_should_count_the_new_vehicle(self):
+    def then_the_previous_counts_should_be_cached_until_refresh(self):
+        assert self.initial_reads == 1
+        assert self.before == GroupRowsSchema % [
+            '+  Buses  (3)  ·  3  veh.',
+            '+  Intercity  (1)  ·  1  veh.',
+            '+  Trucks  (1)  ·  1  veh.',
+            '+  Depots  (1)',
+        ]
+
+    def and_it_should_count_the_new_vehicle(self):
         assert self.manager.ui.observed.fleetReads == 2
         assert self.response == GroupRowsSchema % [
             '+  Buses  (3)  ·  4  veh.',

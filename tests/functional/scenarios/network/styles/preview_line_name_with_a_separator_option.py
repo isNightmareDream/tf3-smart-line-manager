@@ -15,9 +15,9 @@ class Scenario(vedro.Scenario):
 
     subject = 'preview line name with a separator option ({separator})'
 
-    @vedro.params('classic', 1, 'York · Bus: Center — North')
-    @vedro.params('colon', 2, 'York : Bus : Center — North')
-    @vedro.params('pipe', 3, 'York | Bus | Center — North')
+    @vedro.params('classic', 1, 'York · Bus 01: Center — North')
+    @vedro.params('colon', 2, 'York : Bus 01 : Center — North')
+    @vedro.params('pipe', 3, 'York | Bus 01 | Center — North')
     def __init__(self, separator, index, expected):
         self.separator = separator
         self.index = index

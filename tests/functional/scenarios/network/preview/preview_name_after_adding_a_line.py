@@ -22,4 +22,4 @@ class Scenario(vedro.Scenario):
         self.response = NetworkApi(self.game).preview_name(line_id=2)
 
     def then_it_should_number_the_new_line(self):
-        assert self.response == LineNameSchema % 'York · Bus: Center — North 2'
+        assert self.response == LineNameSchema % 'York · Bus 02: Center — North'
