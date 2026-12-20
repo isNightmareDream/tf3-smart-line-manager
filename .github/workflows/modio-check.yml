@@ -118,4 +118,29 @@ jobs:
           for label, paths in [('Published only', published - local), ('Local only', local - published)]:
               safe = [p for p in sorted(paths)[:20] if re.fullmatch(r'[A-Za-z0-9_./-]{1,100}', p)]
               print(f"::notice::{label}: {', '.join(safe)}")
+
+          def shape(value, depth=0):
+              if depth > 5:
+                  return 'nested'
+              if isinstance(value, dict):
+                  return '{' + ','.join(k + ':' + shape(v, depth+1) for k,v in list(value.items())[:25]
+                                       if re.fullmatch(r'[\w./-]{1,80}', k)) + '}'
+              if isinstance(value, list):
+                  return f'[{len(value)}]' + (shape(value[0], depth+1) if value else '')
+              if isinstance(value, str):
+                  return 'file' if value in published else f'str({len(value)})'
+              return type(value).__name__
+
+          with ZipFile('published.zip') as archive, ZipFile('local.zip') as build:
+              content = archive.read('_content.json')
+              print(f'::notice::Manifest {len(content)} bytes {shape(json.loads(content))[:1800]}')
+              from pathlib import Path
+              for name in sorted(published & local):
+                  if not re.fullmatch(r'[A-Za-z0-9_./-]{1,100}', name) or '..' in name or name.startswith('/'):
+                      continue
+                  data = archive.read(name)
+                  source = Path(name).read_bytes()
+                  packed = build.read('isnightmaredream_smart_line_namer/' + name)
+                  if data != source or data != packed:
+                      print(f'::notice::Diff {name} published={len(data)} source={len(source)} packed={len(packed)}')
           PY
