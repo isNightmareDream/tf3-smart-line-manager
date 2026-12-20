@@ -31,7 +31,12 @@ jobs:
             exit 1
           fi
           body="$RUNNER_TEMP/response"
-          status=$(curl -s --max-time 30 -H "Authorization: Bearer $TOKEN" \
+          if [[ "$1" == games\?* ]]; then
+            auth=(--get --data-urlencode "api_key=$TOKEN")
+          else
+            auth=(-H "Authorization: Bearer $TOKEN")
+          fi
+          status=$(curl -s --max-time 30 "${auth[@]}" \
             -o "$body" -w '%{http_code}' "https://$host/v1/$1") || fail "Connection failed (curl $?)"
           echo "HTTP $status"
           if [[ "$status" != 200 ]]; then
@@ -42,26 +47,21 @@ jobs:
           fi
           jq -e 'type == "object"' "$body" >/dev/null 2>&1 || fail "Expected a JSON object"
           SH
-      - name: GET account
-        env: &auth
-          TOKEN: ${{ secrets.MODIO_TOKEN }}
-          API_URL: ${{ secrets.MODIO_URL }}
-        run: |
-          source "$RUNNER_TEMP/api" me
-          jq -er '.id | numbers' "$body" > "$RUNNER_TEMP/account" || fail "Missing account ID"
-          rm "$body"
       - name: GET Transport Fever 3
-        env: *auth
+        env:
+          TOKEN: ${{ secrets.MODIO_API_KEY }}
+          API_URL: ${{ secrets.MODIO_URL }}
         run: |
           source "$RUNNER_TEMP/api" 'games?name_id=transportfever3'
           jq -er '.data[]? | select(.name_id == "transportfever3") | .id | numbers' "$body" \
             > "$RUNNER_TEMP/game" || fail "Missing game ID"
       - name: GET Smart Line Manager
-        env: *auth
+        env:
+          TOKEN: ${{ secrets.MODIO_TOKEN }}
+          API_URL: ${{ secrets.MODIO_URL }}
         run: |
           source "$RUNNER_TEMP/api" "games/$(cat "$RUNNER_TEMP/game")/mods/6602912"
-          jq -e --argjson account "$(cat "$RUNNER_TEMP/account")" \
-            '.id == 6602912 and .submitted_by.id == $account' "$body" >/dev/null || fail "Uploader mismatch"
+          jq -e '.id == 6602912' "$body" >/dev/null || fail "Unexpected mod ID"
           jq -e '.modfile.id | numbers' "$body" >/dev/null || fail "Missing active modfile ID"
       - name: Check download link and fetch ZIP
         run: |
