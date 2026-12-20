@@ -11,13 +11,11 @@
 
 ![Smart Line Manager for Transport Fever 3: a high-speed train crosses a mountain viaduct.](_metadata/1.png)
 
-Find every tram in York, jump straight to a line from its **Edit** button, or see which trucks carry coal. Smart Line Manager adds four views to the built-in Transport Fever 3 line manager. You can keep your own line names and colors, or preview new names for a whole selection and apply colors automatically.
+Find every tram in York or see which trucks carry coal. Group lines by **vehicle, town, service or cargo** in the built-in Transport Fever 3 line manager.
 
-| Reference | Line Manager | Names and colors |
-|---|---|---|
-| [Installation](#installation) | [Browse line groups](#line-groups) | [Rename lines](#automatic-names) |
-| [Vehicle types](#vehicle-types) | [Find a line or depot](#find-a-line-or-depot) | [Freight routes](#freight-routes) |
-| [Development](#development) | [Resize and hide panels](#resize-the-window-and-hide-panels) | [Line colors](#line-colors) |
+Select several lines to preview names like `York · Bus 01: West — East via Port`. Renaming and automatic colors are optional.
+
+[Install](#installation) · [Browse lines](#line-groups) · [Rename lines](#automatic-names) · [Set colors](#line-colors) · [Development](#development)
 
 ## Installation
 
@@ -31,7 +29,12 @@ Find every tram in York, jump straight to a line from its **Edit** button, or se
 
 ![The same network with No grouping and By service. The grouped view shows 24 freight lines and 36 passenger lines.](_metadata/2.png)
 
-Use the dropdown above the list to switch views while playing. The manager remembers your choice and which groups you opened in each view for the rest of the session. Set your preferred starting view under **Line groups** in mod settings. Changing views leaves routes, names and colors intact.
+Use the dropdown above the list to switch views. Try **By town → York → Trams** or **By cargo → Coal → Trucks**. Choose **Edit** on a line to jump to it.
+
+<details>
+<summary>Compare views and change the default</summary>
+
+Set the starting view under **Line groups** in mod settings. The manager remembers your view and open groups for the session. Switching views leaves routes, names and colors intact.
 
 | Mode | Group order |
 |---|---|
@@ -43,7 +46,10 @@ Use the dropdown above the list to switch views while playing. The manager remem
 
 Each line appears once. Names sort naturally, so `Bus 2` comes before `Bus 10`. If the mod cannot identify a group, look under **Unassigned**.
 
-## Find a line or depot
+</details>
+
+<details>
+<summary>Find a line or depot and select groups</summary>
 
 ![The By town view shows four lines in Berdsk, served by three electric buses and five trucks.](_metadata/3.png)
 
@@ -55,7 +61,10 @@ Each line appears once. Names sort naturally, so `Bus 2` comes before `Bus 10`. 
 
 > **Before a bulk action**, check your selection. Collapsing a group keeps its lines selected. **Selected** counts selected lines within the group that match the current filters. Filters can hide other selected lines.
 
-## Resize the window and hide panels
+</details>
+
+<details>
+<summary>Resize the window and hide panels</summary>
 
 ![The Line Manager with both lower panels open and collapsed. The toolbar icons and the resize corner are highlighted.](_metadata/4.png)
 
@@ -67,11 +76,16 @@ Selecting a single line temporarily opens both panels. Clear the selection to re
 
 Other mods that change the same table or window may interfere with grouping and resizing.
 
-## Vehicle types
+</details>
+
+<details>
+<summary>How the mod identifies vehicle types</summary>
 
 Grouping and naming use the same vehicle type. A fully electric bus fleet gets **Electric bus**. A mix of regular and electric buses gets **Bus**. Planes and helicopters have separate groups, including under **Intercity** in the vehicle view. A line with both uses **Air transport**.
 
 Before you assign vehicles, the mod checks which types can serve **every stop**. A shared bus and tram stop followed by a bus-only stop gives **Bus**. If every stop supports both, the suggested name uses **Line**. Assign an electric bus before generating a name that says **Electric bus**.
+
+</details>
 
 ## Automatic names
 
@@ -79,11 +93,21 @@ Before you assign vehicles, the mod checks which types can serve **every stop**.
 
 Select one or more lines, click the **auto-rename wand** and choose **Town - Vehicle - Route**. Check the preview and apply it when you're happy with the names. The game's original schemes remain available.
 
-Two mod settings control the format. **Name separator** replaces both junctions, for example `:` gives `York : Bus : Center — North`; the default keeps the classic `York · Bus: Center — North`. **Short vehicle codes** turn vehicle names into codes such as `BU` or `EB`: `York · EB: Center — North`.
+> Clear filters before applying names. Hidden lines can still be selected.
 
-The mod uses towns, landmarks and eight compass directions to describe stops. If two local routes have the same endpoints, a stop such as `via Port` can tell them apart. Remaining duplicates get numbers. Station names stay unchanged.
+<details>
+<summary>Route numbers, separators and short vehicle codes</summary>
 
-### Loops and return trips
+Every suggested name includes a route number. Each town has separate series for each vehicle type, including separate bus and electric bus series. Intercity lines share one series per vehicle type across the map. Previewing only the fifth bus in a town still gives it `05` when the first four buses have no numbers yet.
+
+**Name separator** changes both junctions: `York : Bus 01 : Center — North`. **Short vehicle codes** replace the vehicle name and space with a code: `York · BU01: Center — North`. Switching formats preserves recognized numbers.
+
+The mod uses station names, landmarks and eight compass directions to describe stops. Similar lines can include a distinguishing stop or town such as `via Port`. Station names stay unchanged.
+
+</details>
+
+<details>
+<summary>Loops, return trips and freight routes</summary>
 
 ![York · Bus: Loop ↻ and a tram that travels West → Port → East → Port → West, named York · Tram: West — East.](_metadata/6.png)
 
@@ -97,30 +121,35 @@ For a return trip, the name uses the turnaround stop as the destination. For a l
 
 On a two-stop line, **→** points away from the only stop that allows loading. It describes the loading settings. The mod does not measure actual cargo flow.
 
-### Name examples
+</details>
+
+<details>
+<summary>Examples of generated names</summary>
 
 | Route | Suggested name |
 |---|---|
-| Local electric bus | `York · Electric bus: Center — Airport` |
-| Same endpoints, different stops | `York · Bus: West — East via Port` |
-| Duplicate name | `York · Bus: Center — North 2` |
-| Clockwise loop | `York · Bus: Loop ↻` |
-| Intercity service | `Intercity · Train: York — Hull via Leeds` |
-| One loading stop | `York · Truck: Depot → Port (Coal)` |
-| Multiple loading stops | `York · Truck: Crop Farm — Brewery (Grain)` |
-| Cargo implied by the source | `York · Truck: Quarry — Cement Plant` |
+| Local electric bus | `York · Electric bus 01: Center — Airport` |
+| Same endpoints, different stops | `York · Bus 01: West — East via Port` |
+| Short vehicle code | `York · BU02: University — Market` |
+| Clockwise loop | `York · Bus 03: Airport Loop ↻` |
+| Intercity service | `Intercity · Train 01: York — Hull via Leeds` |
+| One loading stop | `York · Truck 01: Depot → Port (Coal)` |
+| Multiple loading stops | `York · Truck 02: Crop Farm — Brewery (Grain)` |
+| Cargo implied by the source | `York · Truck 03: Quarry — Cement Plant` |
+
+</details>
 
 <details>
 <summary>How the mod chooses names and stop labels</summary>
 
 <ul>
   <li><strong>Town</strong> — the town of the first stop. An industry stop counts as part of the closest town.</li>
-  <li><strong>Local route</strong> — the first and last stop, each named by its place in the town. When local passenger lines share a name, the mod looks for a distinguishing intermediate stop before adding numbers. It prefers rarer stops and breaks ties in favor of landmarks such as railway stations and airports.</li>
+  <li><strong>Local route</strong> — the endpoints or, on a symmetrical return route, both turnaround stops even if the list starts midway. Similar passenger lines prefer rare intermediate stops, breaking ties in favor of landmarks.</li>
   <li><strong>Intercity route</strong> — the starting town, destination town and the intermediate town with the most stops. For a return journey such as A–B–C–B–A or A–B–C–B, the destination is C. This also applies to local routes that retrace their stops.</li>
-  <li><strong>Length</strong> — the mod targets 45 characters before numbering. It drops the intermediate stop, then the town or Intercity prefix, then the vehicle label. Long endpoints and cargo labels stay intact even if the result exceeds the target.</li>
+  <li><strong>Length</strong> — the mod omits optional <em>via</em> details above 45 characters. It keeps the town or Intercity prefix, vehicle, number, endpoints and cargo even if the result is longer.</li>
   <li><strong>Loop detection</strong> — a compact route can qualify as a loop even when the last stop differs from the first.</li>
   <li><strong>Loading</strong> — a zero capacity setting disables loading. Single-product sources include mines, quarries, sand and clay pits, logging camps, oil wells and fishing grounds.</li>
-  <li><strong>Numbers</strong> — lines with the same generated name receive suffixes in entity ID order. The mod skips numbers already used by other base names. Adding or removing routes can change the numbering on the next rename.</li>
+  <li><strong>Numbers</strong> — the mod reads existing numbers from line names. It reserves numbers in the current series first, then tries to keep numbers for lines that changed town or vehicle. Remaining lines take the lowest free numbers in entity ID order. Manual names without a recognizable number do not lock a number. Only applying a suggestion saves its number.</li>
 </ul>
 
 <h3>Stop names</h3>
@@ -128,8 +157,10 @@ On a two-stop line, **→** points away from the only stop that allows loading. 
 <table>
   <tr><th>Stop</th><th>Name</th></tr>
   <tr><td>At an industry</td><td>Short industry name, such as <em>Coal Mine</em>, <em>Crop Farm</em> or <em>Refinery</em></td></tr>
+  <tr><td>Distinct station name</td><td>Keep the local name, e.g. <em>York — University</em> becomes <em>University</em>.</td></tr>
   <tr><td>Airport, harbor</td><td><em>Airport</em>, <em>Port</em></td></tr>
   <tr><td>Rail station closest to the center</td><td><em>Railway Station</em></td></tr>
+  <tr><td>Other rail stations</td><td>Direction and station label, e.g. <em>North Station</em></td></tr>
   <tr><td>Bus terminal closest to the center</td><td><em>Bus Station</em></td></tr>
   <tr><td>Near the town center</td><td><em>Center</em></td></tr>
   <tr><td>Near the industrial district</td><td><em>Industrial Zone</em></td></tr>
@@ -146,11 +177,17 @@ Enable **Line colors** in mod settings **before renaming lines**. Local passenge
 
 The first scan preserves existing colors. After that, the mod colors new or renamed lines whose names match the generated names. Applying the same name again leaves the color unchanged. Typing the generated name manually can also trigger recoloring.
 
-### Older saves
+<details>
+<summary>Older saves with Cyrillic names</summary>
 
 Previewing names makes no changes. If version 0.1.0 damaged a Cyrillic name, rename the affected line manually or apply a new generated name.
 
+</details>
+
 ## Development
+
+<details>
+<summary>Local setup, tests, benchmarks and releases</summary>
 
 Install GNU Make and [uv](https://docs.astral.sh/uv/), then run commands from the repository root. CI uses Python 3.12. The functional tests and benchmarks run without Transport Fever 3.
 
@@ -197,7 +234,7 @@ For editor support, start with the game's `vscode-template/`. To test the UI, cl
 | Path | Responsibility |
 |---|---|
 | [content/gui/](content/gui/) | Manager hooks, group rows, toolbar and section visibility. |
-| [slm_network.lua](content/gui/slm_network.lua) and [slm_classifier.tl](content/gui/slm_classifier.tl) | Route classification, reuse of unchanged routes and duplicate numbering. |
+| [slm_network.lua](content/gui/slm_network.lua) and [slm_classifier.tl](content/gui/slm_classifier.tl) | Route classification, reuse of unchanged routes and route numbering. |
 | [slm_stations.lua](content/gui/slm_stations.lua), [slm_geography.lua](content/gui/slm_geography.lua) and [slm_naming.tl](content/gui/slm_naming.tl) | Station labels, directions and route names. |
 | [auto_rename/](content/gui/line_vehicle_mgmt/auto_rename/) | The naming scheme and its preview callback. |
 | [slnamer/](content/game_mechanics/slnamer/) and [slm_colors.lua](content/gui/slm_colors.lua) | Rename detection, town palettes and color commands. |
@@ -209,7 +246,25 @@ For editor support, start with the game's `vscode-template/`. To test the UI, cl
 
 ### Releases
 
-GitHub Actions runs `make test` on branch pushes, pull requests and before packaging a release. Push a `vX.Y.Z` tag (for example, `v0.3.0`) to publish `tf3-smart-line-manager-<version>.zip`. To retry a release manually, run the Release workflow against the existing tag.
+GitHub Actions runs lint, release tests, functional tests and benchmarks on branch pushes (except `badges`), pull requests and releases. It validates metadata and builds both archives. To reproduce the builds locally:
+
+```sh
+python3 scripts/package_mod.py mod.zip
+python3 scripts/package_mod.py --modio modio.zip
+uv run --no-project --with requests==2.32.5 python -m unittest discover -s tests/release
+```
+
+In **Actions → Release**, select `main` and choose **patch**, **minor** or **major**. The workflow increments `revision`, tests the change, then pushes the release commit and tag together. GitHub must allow Actions to write to `main` and create tags. The release includes the installation ZIP, a SHA-256 checksum for the mod.io build and a changelog from commit subjects.
+
+If you already created a `vX.Y.Z` tag with the next revision, pushing it publishes to GitHub only. If publishing fails after the tag exists, run **Release** against that tag to restore missing assets. Running it on `main` again requests a new version.
+
+**Windows publication on mod.io** requires `MODIO_URL`, `MODIO_API_KEY` and a `MODIO_TOKEN` with read/write access to the mod. Validate the build in TF3 first. The workflow does not run the game's validator or prepare console releases.
+
+1. Select the optional upload in **Release** on `main`, or run **Publish to mod.io** on `main` with the latest release tag and an empty file ID. This stages an inactive ZIP. The job summary shows its ID. A retry reuses a matching version and checksum.
+2. Check the file on mod.io. Once scanning and Windows approval are complete, run **Publish to mod.io** again with the same tag and that file ID. This activates the file. The workflow verifies the live ID before updating the listing.
+3. The listing uses the tagged `_metadata/modinfo.json`. Screenshot replacement is optional and overwrites the entire gallery, including manually added images. If a listing update fails, rerun with the same file ID and select only the updates you need.
+
+</details>
 
 ## License
 
