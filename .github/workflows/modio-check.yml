@@ -34,7 +34,12 @@ jobs:
           status=$(curl -s --max-time 30 -H "Authorization: Bearer $TOKEN" \
             -o "$body" -w '%{http_code}' "https://$host/v1/$1") || fail "Connection failed (curl $?)"
           echo "HTTP $status"
-          [[ "$status" == 200 ]] || fail "mod.io HTTP $status"
+          if [[ "$status" != 200 ]]; then
+            ref=$(jq -er '.error.error_ref | numbers' "$body" 2>/dev/null) || ref=unknown
+            [[ "$ref" =~ ^[0-9]{1,6}$ ]] || ref=unknown
+            rm "$body"
+            fail "mod.io HTTP $status, error_ref=$ref"
+          fi
           jq -e 'type == "object"' "$body" >/dev/null 2>&1 || fail "Expected a JSON object"
           SH
       - name: GET account
