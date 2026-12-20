@@ -72,10 +72,11 @@ jobs:
           count=$(jq -er '.data | arrays | length' "$body") || fail "Missing file list"
           echo "::notice::Files returned: $count"
           jq -e --slurpfile mod "$RUNNER_TEMP/mod" '
-            [$mod[0].modfile.id, ($mod[0].platforms[]? | select(.platform == "windows") | .modfile_live)
-            | numbers] as $live |
-            [.data[] | select(.id as $id | ($live | index($id)) != null or .active == true or
-              any(.platforms[]?; .platform == "windows" and .status == 1 and .modfile_live == true))] |
+            ([$mod[0].platforms[]? | select(.platform == "windows") | .modfile_live | numbers][0]
+              // $mod[0].modfile.id) as $live |
+            [.data[] | select(if $live then .id == $live else
+              any(.platforms[]?; .platform == "windows" and .status == 1 and .modfile_live == true)
+              or (.active == true and (.platforms | length) == 0) end)] |
             if length == 1 then {modfile: .[0]} else empty end
           ' "$body" > "$RUNNER_TEMP/selected" || fail "No unique active file for Windows"
           mv "$RUNNER_TEMP/selected" "$body"
@@ -94,6 +95,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import json
+          import re
           from zipfile import ZipFile
 
           def inspect(path):
@@ -106,11 +108,14 @@ jobs:
                   print(path, 'root:', ascii(root or '/'), 'revision:', int(mod['revision']))
                   if mod['modId'] != 'isnightmaredream_smart_line_namer':
                       raise ValueError('Unexpected mod ID')
+                  layout = 'flat' if not root else 'modId' if root == mod['modId'] + '/' else 'other'
+                  print(f"::notice::{path} layout {layout} revision {int(mod['revision'])}")
                   return {f.removeprefix(root) for f in files}
 
           published = inspect('published.zip')
           local = inspect('local.zip')
           print(f'::notice::Published files: {len(published)}, published only: {len(published-local)}, local only: {len(local-published)}')
           for label, paths in [('Published only', published - local), ('Local only', local - published)]:
-              print(label, len(paths), ascii(sorted(paths)[:50]))
+              safe = [p for p in sorted(paths)[:20] if re.fullmatch(r'[A-Za-z0-9_./-]{1,100}', p)]
+              print(f"::notice::{label}: {', '.join(safe)}")
           PY
