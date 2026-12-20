@@ -1,0 +1,68 @@
+name: Check mod.io access and archive
+
+on:
+  push:
+    branches: [ci/modio-check-20261220]
+    paths: [.github/workflows/modio-check.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.event.created
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 scripts/package_mod.py local.zip
+      - name: Check account and fetch published version
+        env:
+          TOKEN: ${{ secrets.MODIO_TOKEN }}
+          API_URL: ${{ secrets.MODIO_URL }}
+        run: |
+          set -euo pipefail
+          host=${API_URL#https://}
+          host=${host%%/*}
+          if [[ -z "$TOKEN" || ! "$host" =~ ^([a-zA-Z0-9-]+\.)+(modapi\.io|mod\.io)$ ]]; then
+            echo "::error::Check MODIO_TOKEN and MODIO_URL."
+            exit 1
+          fi
+          get() {
+            curl -fsS --max-time 30 -H "Authorization: Bearer $TOKEN" "https://$host/v1/$1"
+          }
+          account=$(get me | jq -er '.id | numbers')
+          game=$(get 'games?name_id=transportfever3' | jq -er '.data[] | select(.name_id == "transportfever3") | .id | numbers')
+          mod=$(get "games/$game/mods/6602912")
+          jq -e --argjson account "$account" '.id == 6602912 and .submitted_by.id == $account' <<< "$mod" >/dev/null || {
+            echo "::error::The token account does not match the original mod uploader."
+            exit 1
+          }
+          jq -c '.modfile | {id,version,filesize}' <<< "$mod"
+          url=$(jq -er '.modfile.download.binary_url | strings | select(startswith("https://"))' <<< "$mod")
+          curl -fsL --proto '=https' --max-time 120 --max-filesize 500000000 "$url" -o published.zip
+      - name: Compare ZIP layouts without extracting files
+        run: |
+          python3 - <<'PY'
+          import json
+          from zipfile import ZipFile
+
+          def inspect(path):
+              with ZipFile(path) as archive:
+                  files = {f.filename for f in archive.infolist() if not f.is_dir()}
+                  manifest, = [f for f in files if f.split('/')[-1] == 'mod.json']
+                  root = manifest.removesuffix('mod.json')
+                  with archive.open(manifest) as stream:
+                      mod = json.loads(stream.read(65536))
+                  print(path, 'root:', ascii(root or '/'), 'revision:', int(mod['revision']))
+                  if mod['modId'] != 'isnightmaredream_smart_line_namer':
+                      raise ValueError('Unexpected mod ID')
+                  return {f.removeprefix(root) for f in files}
+
+          published = inspect('published.zip')
+          local = inspect('local.zip')
+          for label, paths in [('Published only', published - local), ('Local only', local - published)]:
+              print(label, len(paths), ascii(sorted(paths)[:50]))
+          PY
