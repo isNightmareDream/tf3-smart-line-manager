@@ -246,23 +246,18 @@ For editor support, start with the game's `vscode-template/`. To test the UI, cl
 
 ### Releases
 
-GitHub Actions runs lint, release tests, functional tests and benchmarks on branch pushes (except `badges`), pull requests and releases. It validates metadata and builds both archives. To reproduce the builds locally:
+GitHub Actions runs lint, release tests, functional tests and benchmarks on branch pushes (except `badges`), pull requests and releases. It validates metadata and builds the GitHub release ZIP. To reproduce the build locally:
 
 ```sh
 python3 scripts/package_mod.py mod.zip
-python3 scripts/package_mod.py --modio modio.zip
-uv run --no-project --with requests==2.32.5 python -m unittest discover -s tests/release
+python3 -m unittest discover -s tests/release
 ```
 
-In **Actions → Release**, select `main` and choose **patch**, **minor** or **major**. The workflow increments `revision`, tests the change, then pushes the release commit and tag together. GitHub must allow Actions to write to `main` and create tags. The release includes the installation ZIP, a SHA-256 checksum for the mod.io build and a changelog from commit subjects.
+In **Actions → Release**, select `main` and choose **patch**, **minor** or **major**. The workflow increments `revision`, tests the change, then pushes the release commit and tag together. GitHub must allow Actions to write to `main` and create tags. The release includes the installation ZIP and a changelog from commit subjects.
 
 If you already created a `vX.Y.Z` tag with the next revision, pushing it publishes to GitHub only. If publishing fails after the tag exists, run **Release** against that tag to restore missing assets. Running it on `main` again requests a new version.
 
-**Windows publication on mod.io** requires `MODIO_URL`, `MODIO_API_KEY` and a `MODIO_TOKEN` with read/write access to the mod. Validate the build in TF3 first. The workflow does not run the game's validator or prepare console releases.
-
-1. Select the optional upload in **Release** on `main`, or run **Publish to mod.io** on `main` with the latest release tag and an empty file ID. This stages an inactive ZIP. The job summary shows its ID. A retry reuses a matching version and checksum.
-2. Check the file on mod.io. Once scanning and Windows approval are complete, run **Publish to mod.io** again with the same tag and that file ID. This activates the file. The workflow verifies the live ID before updating the listing.
-3. The listing uses the tagged `_metadata/modinfo.json`. Screenshot replacement is optional and overwrites the entire gallery, including manually added images. If a listing update fails, rerun with the same file ID and select only the updates you need.
+For mod.io, copy the tagged files into `staging_area` as described above, preserving `_metadata/mod.io_fileid.txt`. In TF3, open **Mod Hub → My Mods**, select **Smart Line Manager** and choose **Update**. The game validates the mod before uploading it.
 
 </details>
 

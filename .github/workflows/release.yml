@@ -10,10 +10,6 @@ on:
         type: choice
         options: [patch, minor, major]
         required: true
-      stage_modio:
-        description: Upload an inactive Windows file to mod.io (main only)
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -67,26 +63,13 @@ jobs:
             gh release create "$TAG" --draft --verify-tag --title "$TAG" --notes-file build/notes.md
           fi
           assets=$(gh release view "$TAG" --json assets --jq '.assets[].name')
-          for file in "$zip" build/modio.sha256; do
-            name=${file##*/}
-            if grep -Fxq "$name" <<< "$assets"; then
-              gh release download "$TAG" --pattern "$name" --dir existing
-              cmp "$file" "existing/$name"
-            else
-              gh release upload "$TAG" "$file"
-            fi
-          done
+          name=${zip##*/}
+          if grep -Fxq "$name" <<< "$assets"; then
+            gh release download "$TAG" --pattern "$name" --dir existing
+            cmp "$zip" "existing/$name"
+          else
+            gh release upload "$TAG" "$zip"
+          fi
           if [[ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" == true ]]; then
             gh release edit "$TAG" --draft=false
           fi
-
-  stage:
-    needs: [check, release]
-    if: inputs.stage_modio && github.ref == 'refs/heads/main'
-    uses: ./.github/workflows/publish-modio.yml
-    with:
-      tag: ${{ needs.check.outputs.tag }}
-    secrets:
-      MODIO_TOKEN: ${{ secrets.MODIO_TOKEN }}
-      MODIO_API_KEY: ${{ secrets.MODIO_API_KEY }}
-      MODIO_URL: ${{ secrets.MODIO_URL }}

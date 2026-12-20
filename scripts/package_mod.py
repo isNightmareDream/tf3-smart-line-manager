@@ -4,7 +4,7 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 
-def package(output: Path, *, modio: bool = False) -> None:
+def package(output: Path) -> None:
     root = Path(__file__).resolve().parents[1]
     for path in ('mod.json', 'strings.json', 'LICENSE', 'content', '_metadata'):
         if (root / path).is_symlink():
@@ -27,10 +27,8 @@ def package(output: Path, *, modio: bool = False) -> None:
         raise ValueError('Title or summary exceeds mod.io limits')
     if not (root / '_metadata/0.png').is_file():
         raise ValueError('Missing mod logo')
-    files = [Path('mod.json'), Path('strings.json')]
-    if not modio:
-        files.append(Path('_metadata/modinfo.json'))
-        files.extend(sorted(path.relative_to(root) for path in (root / '_metadata').glob('*.png')))
+    files = [Path('mod.json'), Path('strings.json'), Path('_metadata/modinfo.json')]
+    files.extend(sorted(path.relative_to(root) for path in (root / '_metadata').glob('*.png')))
     content = sorted(path.relative_to(root) for path in (root / 'content').rglob('*') if path.is_file())
     if any(p.suffix not in {'.lua', '.tl'} for p in content):
         raise ValueError('Unexpected file in script mod content')
@@ -41,17 +39,14 @@ def package(output: Path, *, modio: bool = False) -> None:
 
     with ZipFile(output, 'w') as archive:
         # Fixed timestamps keep retries of the same release reproducible.
-        if modio:
-            manifest = {'archives': None, 'files': [p.relative_to('content').as_posix() for p in content]}
-            archive.writestr(ZipInfo('_content.json'), json.dumps(manifest, indent=4), ZIP_DEFLATED)
         for path in files:
             data = (root / path).read_bytes()
             if path.suffix == '.json':
                 json.loads(data)
-            if not modio and path == license_target:
+            if path == license_target:
                 # TF3 rejects extensionless files. Keep the MIT notice in a Lua comment.
                 data += b'\n--[[\n' + (root / 'LICENSE').read_bytes() + b'\n]]\n'
-            name = path.as_posix() if modio else f'{mod_id}/{path.as_posix()}'
+            name = f'{mod_id}/{path.as_posix()}'
             archive.writestr(ZipInfo(name), data, ZIP_DEFLATED)
 
     with ZipFile(output) as archive:
@@ -65,6 +60,4 @@ def package(output: Path, *, modio: bool = False) -> None:
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('output', type=Path)
-    parser.add_argument('--modio', action='store_true', help='Build a flat mod.io archive')
-    args = parser.parse_args()
-    package(args.output, modio=args.modio)
+    package(parser.parse_args().output)
