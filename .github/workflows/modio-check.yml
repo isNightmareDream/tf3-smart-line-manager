@@ -133,6 +133,11 @@ jobs:
 
           with ZipFile('published.zip') as archive, ZipFile('local.zip') as build:
               content = archive.read('_content.json')
+              paths = json.loads(content)['files']
+              for path in paths:
+                  if re.fullmatch(r'[A-Za-z0-9_./\\-]{1,120}', path):
+                      print('::notice::Manifest path ' + path)
+              print('::notice::Manifest order ' + str(paths == sorted(paths)))
               print(f'::notice::Manifest {len(content)} bytes {shape(json.loads(content))[:1800]}')
               from pathlib import Path
               for name in sorted(published & local):
