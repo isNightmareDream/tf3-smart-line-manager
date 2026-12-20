@@ -1,0 +1,57 @@
+name: mod.io downloads
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/modio.yml]
+
+permissions:
+  contents: write
+
+concurrency: modio-downloads
+
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fetch download count
+        env:
+          API_KEY: ${{ secrets.MODIO_API_KEY }}
+          API_URL: ${{ secrets.MODIO_URL }}
+        run: |
+          base=${API_URL%/}
+          base=${base%/v1}
+          if [[ -z "$API_KEY" || ! "$base" =~ ^https://([a-zA-Z0-9-]+\.modapi\.io|api\.mod\.io)$ ]]; then
+            echo "::error::Check MODIO_API_KEY and the HTTPS API base URL in MODIO_URL."
+            exit 1
+          fi
+          get() {
+            curl --fail --silent --show-error --retry 2 --max-time 25 \
+              --get --data-urlencode "api_key=$API_KEY" "$base/v1/$1"
+          }
+          game=$(get 'games?name_id=transportfever3' | jq -er '.data[] | select(.name_id == "transportfever3") | .id | numbers')
+          get "games/$game/mods/6602912/stats" |
+            jq -e '{downloads_total: (.downloads_total | numbers | select(. >= 0 and . == floor))}' > "$RUNNER_TEMP/modio.json"
+
+      - uses: actions/checkout@v4
+      - name: Publish only changed counts
+        run: |
+          if git ls-remote --exit-code origin refs/heads/badges; then
+            git fetch --depth=1 origin badges
+            git switch -C badges FETCH_HEAD
+          else
+            git switch --orphan badges
+          fi
+          cp "$RUNNER_TEMP/modio.json" modio.json
+          git add modio.json
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m 'Update mod.io download count'
+            git push origin HEAD:badges
+          fi

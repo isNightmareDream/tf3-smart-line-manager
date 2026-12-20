@@ -3,6 +3,7 @@
 
 <p align="center">
   <a href="https://github.com/isNightmareDream/tf3-smart-line-manager/releases/latest"><img src="https://img.shields.io/github/v/release/isNightmareDream/tf3-smart-line-manager?label=latest%20release&amp;logo=github&amp;color=629DD9&amp;cacheSeconds=300" alt="Latest release"></a>
+  <a href="https://mod.io/g/transportfever3/m/smart-line-manager"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FisNightmareDream%2Ftf3-smart-line-manager%2Fbadges%2Fmodio.json&amp;query=%24.downloads_total&amp;label=mod.io%20downloads&amp;color=629DD9" alt="mod.io downloads"></a>
   <img src="https://img.shields.io/badge/game-Transport%20Fever%203-629DD9" alt="Transport Fever 3">
   <img src="https://img.shields.io/badge/languages-EN%20%7C%20RU-629DD9" alt="English, Russian">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT">
