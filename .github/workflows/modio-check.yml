@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: python3 scripts/package_mod.py local.zip
+      - run: python3 scripts/package_mod.py --modio local.zip
       - name: Prepare read-only API checks
         run: |
           cat > "$RUNNER_TEMP/api" <<'SH'
@@ -119,33 +119,18 @@ jobs:
               safe = [p for p in sorted(paths)[:20] if re.fullmatch(r'[A-Za-z0-9_./-]{1,100}', p)]
               print(f"::notice::{label}: {', '.join(safe)}")
 
-          def shape(value, depth=0):
-              if depth > 5:
-                  return 'nested'
-              if isinstance(value, dict):
-                  return '{' + ','.join(k + ':' + shape(v, depth+1) for k,v in list(value.items())[:25]
-                                       if re.fullmatch(r'[\w./-]{1,80}', k)) + '}'
-              if isinstance(value, list):
-                  return f'[{len(value)}]' + (shape(value[0], depth+1) if value else '')
-              if isinstance(value, str):
-                  return 'file' if value in published else f'str({len(value)})'
-              return type(value).__name__
-
           with ZipFile('published.zip') as archive, ZipFile('local.zip') as build:
-              content = archive.read('_content.json')
-              paths = json.loads(content)['files']
-              for path in paths:
-                  if re.fullmatch(r'[A-Za-z0-9_./\\-]{1,120}', path):
-                      print('::notice::Manifest path ' + path)
-              print('::notice::Manifest order ' + str(paths == sorted(paths)))
-              print(f'::notice::Manifest {len(content)} bytes {shape(json.loads(content))[:1800]}')
-              from pathlib import Path
-              for name in sorted(published & local):
-                  if not re.fullmatch(r'[A-Za-z0-9_./-]{1,100}', name) or '..' in name or name.startswith('/'):
-                      continue
-                  data = archive.read(name)
-                  source = Path(name).read_bytes()
-                  packed = build.read('isnightmaredream_smart_line_namer/' + name)
-                  if data != source or data != packed:
-                      print(f'::notice::Diff {name} published={len(data)} source={len(source)} packed={len(packed)}')
+              if published != local:
+                  raise ValueError('File lists differ')
+              name = '_content.json'
+              original, generated = archive.read(name), build.read(name)
+              first, second = json.loads(original), json.loads(generated)
+              print(f'::notice::Manifest bytes equal {original == generated}, JSON equal {first == second}')
+              for manifest in (first, second):
+                  manifest['files'].sort()
+              if first != second:
+                  raise ValueError('Content manifests differ')
+              if any(archive.read(path) != build.read(path) for path in local - {name}):
+                  raise ValueError('File contents differ')
+              print('::notice::Verified all payload files and manifest entries')
           PY
