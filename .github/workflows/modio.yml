@@ -24,15 +24,16 @@ jobs:
           API_KEY: ${{ secrets.MODIO_API_KEY }}
           API_URL: ${{ secrets.MODIO_URL }}
         run: |
-          base=${API_URL%/}
-          base=${base%/v1}
-          if [[ -z "$API_KEY" || ! "$base" =~ ^https://([a-zA-Z0-9-]+\.modapi\.io|api\.mod\.io)$ ]]; then
+          host=${API_URL//[[:space:]]/}
+          host=${host#https://}
+          host=${host%%/*}
+          if [[ -z "$API_KEY" || ! "$host" =~ ^([a-zA-Z0-9-]+\.)+(modapi\.io|mod\.io)$ ]]; then
             echo "::error::Check MODIO_API_KEY and the HTTPS API base URL in MODIO_URL."
             exit 1
           fi
           get() {
             curl --fail --silent --show-error --retry 2 --max-time 25 \
-              --get --data-urlencode "api_key=$API_KEY" "$base/v1/$1"
+              --get --data-urlencode "api_key=$API_KEY" "https://$host/v1/$1"
           }
           game=$(get 'games?name_id=transportfever3' | jq -er '.data[] | select(.name_id == "transportfever3") | .id | numbers')
           get "games/$game/mods/6602912/stats" |
