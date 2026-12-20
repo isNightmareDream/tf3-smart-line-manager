@@ -2,56 +2,91 @@ name: Release
 
 on:
   push:
-    tags:
-      - 'v*'
+    tags: ['v*']
   workflow_dispatch:
+    inputs:
+      bump:
+        description: Version bump on main (ignored for existing tags)
+        type: choice
+        options: [patch, minor, major]
+        required: true
+      stage_modio:
+        description: Upload an inactive Windows file to mod.io (main only)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
+concurrency: smart-line-manager-release
+
 jobs:
-  test:
+  check:
+    if: github.ref == 'refs/heads/main' || github.ref_type == 'tag'
     uses: ./.github/workflows/test.yml
+    with:
+      bump: ${{ inputs.bump || '' }}
 
   release:
-    needs: test
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
-    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ needs.check.outputs.tag }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
-          persist-credentials: false
-
-      - name: Resolve version
-        id: version
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-mod
+          path: build
+      - name: Commit the tested revision and push both refs atomically
+        if: github.ref == 'refs/heads/main'
         run: |
-          if [[ "$GITHUB_REF_TYPE" != tag || ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Select an existing release tag (vX.Y.Z)."
-            exit 1
-          fi
-          echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
-
-      - name: Package mod
+          git fetch origin main
+          [[ "$(git rev-parse FETCH_HEAD)" == "$GITHUB_SHA" ]]
+          cp build/mod.json mod.json
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Release $TAG" -- mod.json
+          git tag "$TAG"
+          git push --atomic origin HEAD:refs/heads/main "refs/tags/$TAG"
+      - name: Publish verified GitHub assets and changelog
         env:
-          VERSION: ${{ steps.version.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          MOD_DIR="isnightmaredream_smart_line_namer"
-          mkdir -p "$MOD_DIR"
-          cp -r mod.json strings.json _metadata content "$MOD_DIR/"
-          # TF3 rejects extensionless files. Keep the MIT notice in a Lua comment.
-          {
-            printf '\n--[[\n'
-            cat LICENSE
-            printf '\n]]\n'
-          } >> "$MOD_DIR/content/gui/slm_network.lua"
-          zip -r "tf3-smart-line-manager-${VERSION}.zip" "$MOD_DIR"
+          [[ "$(git rev-parse "$TAG^{commit}")" == "$(git rev-parse HEAD)" ]]
+          previous=$(git describe --tags --match 'v[0-9]*' --abbrev=0 HEAD^)
+          git log --no-merges --format='- %s' "$previous..HEAD" > build/notes.md
+          zip="build/tf3-smart-line-manager-${TAG#v}.zip"
+          mv build/mod.zip "$zip"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --draft --verify-tag --title "$TAG" --notes-file build/notes.md
+          fi
+          assets=$(gh release view "$TAG" --json assets --jq '.assets[].name')
+          for file in "$zip" build/modio.sha256; do
+            name=${file##*/}
+            if grep -Fxq "$name" <<< "$assets"; then
+              gh release download "$TAG" --pattern "$name" --dir existing
+              cmp "$file" "existing/$name"
+            else
+              gh release upload "$TAG" "$file"
+            fi
+          done
+          if [[ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" == true ]]; then
+            gh release edit "$TAG" --draft=false
+          fi
 
-      - name: Create release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ github.ref_name }}
-          fail_on_unmatched_files: true
-          files: "tf3-smart-line-manager-*.zip"
-          generate_release_notes: true
+  stage:
+    needs: [check, release]
+    if: inputs.stage_modio && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/publish-modio.yml
+    with:
+      tag: ${{ needs.check.outputs.tag }}
+    secrets:
+      MODIO_TOKEN: ${{ secrets.MODIO_TOKEN }}
+      MODIO_API_KEY: ${{ secrets.MODIO_API_KEY }}
+      MODIO_URL: ${{ secrets.MODIO_URL }}

@@ -1,0 +1,77 @@
+name: Publish to mod.io
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+    secrets:
+      MODIO_TOKEN:
+        required: true
+      MODIO_API_KEY:
+        required: true
+      MODIO_URL:
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Latest GitHub release tag (vX.Y.Z)
+        required: true
+        type: string
+      file_id:
+        description: Leave blank to stage. Enter the staged file ID to ACTIVATE it.
+        type: string
+      description:
+        description: Update the title, summary and description at activation
+        type: boolean
+        default: true
+      screenshots:
+        description: Replace the logo and entire screenshot gallery at activation
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency: smart-line-manager-modio
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TAG: ${{ inputs.tag }}
+      FILE_ID: ${{ inputs.file_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.12'
+      - name: Verify the release and rebuild its mod.io archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ -z "$FILE_ID" || "$FILE_ID" =~ ^[1-9][0-9]*$ ]]
+          [[ "$(gh release view --json tagName --jq .tagName)" == "$TAG" ]]
+          git merge-base --is-ancestor "refs/tags/$TAG" origin/main
+          gh release download "$TAG" --pattern modio.sha256
+          gh release view "$TAG" --json body --jq .body > changelog.md
+          git restore --source="refs/tags/$TAG" -- mod.json strings.json _metadata content LICENSE
+          python3 scripts/package_mod.py --modio modio.zip
+          sha256sum --check modio.sha256
+          uv venv
+          uv pip install requests==2.32.5
+      - name: Stage or activate the verified file
+        env:
+          MODIO_TOKEN: ${{ secrets.MODIO_TOKEN }}
+          MODIO_API_KEY: ${{ secrets.MODIO_API_KEY }}
+          MODIO_URL: ${{ secrets.MODIO_URL }}
+          UPDATE_DESCRIPTION: ${{ inputs.description }}
+          UPDATE_SCREENSHOTS: ${{ inputs.screenshots }}
+        run: .venv/bin/python scripts/modio.py

@@ -7,5 +7,6 @@ Thumbs.db
 .env
 .env.*
 *.log
+__pycache__/
 _metadata/mod.io_fileid.txt
 content/gui/line_vehicle_mgmt/auto_rename/slnamer_debug.lua

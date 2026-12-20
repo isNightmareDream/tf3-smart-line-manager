@@ -2,21 +2,68 @@ name: Tests
 
 on:
   push:
-    branches: ['**']
+    branches-ignore: [badges]
   pull_request:
   workflow_call:
+    inputs:
+      bump:
+        type: string
+        default: ''
+    outputs:
+      tag:
+        value: ${{ jobs.test.outputs.tag }}
 
 permissions:
   contents: read
 
 jobs:
   test:
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: '3.12'
+      - name: Prepare release revision
+        id: version
+        if: inputs.bump || github.ref_type == 'tag'
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            tag=$(python3 scripts/version.py --verify-tag "$GITHUB_REF_NAME")
+          else
+            tag=$(python3 scripts/version.py --bump "$BUMP")
+          fi
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - run: make lint
+      - run: uv run --no-project --with requests==2.32.5 python -m unittest discover -s tests/release
       - run: make test
+      - name: Benchmark the simulated network
+        run: |
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          make benchmark >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - name: Build and verify both ZIP layouts
+        run: |
+          python3 scripts/package_mod.py mod.zip
+          python3 scripts/package_mod.py --modio modio.zip
+          sha256sum modio.zip > modio.sha256
+      - uses: actions/upload-artifact@v4
+        if: steps.version.outputs.tag
+        with:
+          name: release-mod
+          path: |
+            mod.zip
+            mod.json
+            modio.sha256
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true

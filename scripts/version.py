@@ -1,0 +1,53 @@
+import argparse
+import json
+import re
+import subprocess
+from pathlib import Path
+
+TAG = re.compile(r'v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)')
+
+
+def git(*args):
+    return subprocess.check_output(['git', *args], text=True).strip()
+
+
+def bump(tag, kind):
+    major, minor, patch = map(int, TAG.fullmatch(tag).groups())
+    if kind == 'major':
+        return f'v{major + 1}.0.0'
+    if kind == 'minor':
+        return f'v{major}.{minor + 1}.0'
+    return f'v{major}.{minor}.{patch + 1}'
+
+
+def prepare(kind, existing=None):
+    tags = git('tag', '--sort=-version:refname', '--merged', 'HEAD^' if existing else 'HEAD').splitlines()
+    previous = next(t for t in tags if TAG.fullmatch(t))
+    revision = json.loads(git('show', f'{previous}:mod.json'))['revision']
+    path = Path('mod.json')
+    source = path.read_text(encoding='utf-8')
+    if existing:
+        if existing not in [bump(previous, step) for step in ('patch', 'minor', 'major')]:
+            raise ValueError(f'Expected a version bump from {previous}')
+        if json.loads(source)['revision'] != revision + 1:
+            raise ValueError(f'Expected revision {revision + 1}')
+        return existing
+    tag = bump(previous, kind)
+    if git('tag', '--list', tag):
+        raise ValueError(f'{tag} already exists')
+    if json.loads(source)['revision'] != revision:
+        raise ValueError(f'Expected revision {revision} from {previous}; do not bump it manually')
+    updated, count = re.subn(r'("revision"\s*:\s*)\d+', rf'\g<1>{revision + 1}', source)
+    if count != 1:
+        raise ValueError('Expected exactly one revision field')
+    path.write_text(updated, encoding='utf-8')
+    return tag
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument('--bump', choices=['patch', 'minor', 'major'])
+    mode.add_argument('--verify-tag')
+    args = parser.parse_args()
+    print(prepare(args.bump, args.verify_tag))
