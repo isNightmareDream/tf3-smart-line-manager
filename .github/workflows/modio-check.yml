@@ -27,7 +27,7 @@ jobs:
           host=${API_URL#https://}
           host=${host%%/*}
           if [[ -z "$TOKEN" || ! "$host" =~ ^([a-zA-Z0-9-]+\.)+(modapi\.io|mod\.io)$ ]]; then
-            echo "::error::Check MODIO_TOKEN and MODIO_URL."
+            echo "::error::Check the API credentials and MODIO_URL."
             exit 1
           fi
           body="$RUNNER_TEMP/response"
@@ -62,7 +62,23 @@ jobs:
         run: |
           source "$RUNNER_TEMP/api" "games/$(cat "$RUNNER_TEMP/game")/mods/6602912"
           jq -e '.id == 6602912' "$body" >/dev/null || fail "Unexpected mod ID"
-          jq -e '.modfile.id | numbers' "$body" >/dev/null || fail "Missing active modfile ID"
+          mv "$body" "$RUNNER_TEMP/mod"
+      - name: GET published files
+        env:
+          TOKEN: ${{ secrets.MODIO_TOKEN }}
+          API_URL: ${{ secrets.MODIO_URL }}
+        run: |
+          source "$RUNNER_TEMP/api" "games/$(cat "$RUNNER_TEMP/game")/mods/6602912/files?_limit=100"
+          count=$(jq -er '.data | arrays | length' "$body") || fail "Missing file list"
+          echo "::notice::Files returned: $count"
+          jq -e --slurpfile mod "$RUNNER_TEMP/mod" '
+            [$mod[0].modfile.id, ($mod[0].platforms[]? | select(.platform == "windows") | .modfile_live)
+            | numbers] as $live |
+            [.data[] | select(.id as $id | ($live | index($id)) != null or .active == true or
+              any(.platforms[]?; .platform == "windows" and .status == 1 and .modfile_live == true))] |
+            if length == 1 then {modfile: .[0]} else empty end
+          ' "$body" > "$RUNNER_TEMP/selected" || fail "No unique active file for Windows"
+          mv "$RUNNER_TEMP/selected" "$body"
       - name: Check download link and fetch ZIP
         run: |
           url=$(jq -er '.modfile.download.binary_url | strings | select(startswith("https://"))' "$RUNNER_TEMP/response") || {
@@ -94,6 +110,7 @@ jobs:
 
           published = inspect('published.zip')
           local = inspect('local.zip')
+          print(f'::notice::Published files: {len(published)}, published only: {len(published-local)}, local only: {len(local-published)}')
           for label, paths in [('Published only', published - local), ('Local only', local - published)]:
               print(label, len(paths), ascii(sorted(paths)[:50]))
           PY
