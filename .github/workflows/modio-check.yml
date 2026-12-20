@@ -10,7 +10,6 @@ permissions:
 
 jobs:
   check:
-    if: github.event.created
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -18,31 +17,58 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 scripts/package_mod.py local.zip
-      - name: Check account and fetch published version
-        env:
-          TOKEN: ${{ secrets.MODIO_TOKEN }}
-          API_URL: ${{ secrets.MODIO_URL }}
+      - name: Prepare read-only API checks
         run: |
+          cat > "$RUNNER_TEMP/api" <<'SH'
           set -euo pipefail
+          umask 077
+          fail() { echo "::error::$1"; exit 1; }
+          API_URL=${API_URL//[[:space:]]/}
           host=${API_URL#https://}
           host=${host%%/*}
           if [[ -z "$TOKEN" || ! "$host" =~ ^([a-zA-Z0-9-]+\.)+(modapi\.io|mod\.io)$ ]]; then
             echo "::error::Check MODIO_TOKEN and MODIO_URL."
             exit 1
           fi
-          get() {
-            curl -fsS --max-time 30 -H "Authorization: Bearer $TOKEN" "https://$host/v1/$1"
+          body="$RUNNER_TEMP/response"
+          status=$(curl -s --max-time 30 -H "Authorization: Bearer $TOKEN" \
+            -o "$body" -w '%{http_code}' "https://$host/v1/$1") || fail "Connection failed (curl $?)"
+          echo "HTTP $status"
+          [[ "$status" == 200 ]] || fail "mod.io HTTP $status"
+          jq -e 'type == "object"' "$body" >/dev/null 2>&1 || fail "Expected a JSON object"
+          SH
+      - name: GET account
+        env: &auth
+          TOKEN: ${{ secrets.MODIO_TOKEN }}
+          API_URL: ${{ secrets.MODIO_URL }}
+        run: |
+          source "$RUNNER_TEMP/api" me
+          jq -er '.id | numbers' "$body" > "$RUNNER_TEMP/account" || fail "Missing account ID"
+          rm "$body"
+      - name: GET Transport Fever 3
+        env: *auth
+        run: |
+          source "$RUNNER_TEMP/api" 'games?name_id=transportfever3'
+          jq -er '.data[]? | select(.name_id == "transportfever3") | .id | numbers' "$body" \
+            > "$RUNNER_TEMP/game" || fail "Missing game ID"
+      - name: GET Smart Line Manager
+        env: *auth
+        run: |
+          source "$RUNNER_TEMP/api" "games/$(cat "$RUNNER_TEMP/game")/mods/6602912"
+          jq -e --argjson account "$(cat "$RUNNER_TEMP/account")" \
+            '.id == 6602912 and .submitted_by.id == $account' "$body" >/dev/null || fail "Uploader mismatch"
+          jq -e '.modfile.id | numbers' "$body" >/dev/null || fail "Missing active modfile ID"
+      - name: Check download link and fetch ZIP
+        run: |
+          url=$(jq -er '.modfile.download.binary_url | strings | select(startswith("https://"))' "$RUNNER_TEMP/response") || {
+            echo "::error::Missing HTTPS download link"; exit 1
           }
-          account=$(get me | jq -er '.id | numbers')
-          game=$(get 'games?name_id=transportfever3' | jq -er '.data[] | select(.name_id == "transportfever3") | .id | numbers')
-          mod=$(get "games/$game/mods/6602912")
-          jq -e --argjson account "$account" '.id == 6602912 and .submitted_by.id == $account' <<< "$mod" >/dev/null || {
-            echo "::error::The token account does not match the original mod uploader."
-            exit 1
+          rm "$RUNNER_TEMP/response"
+          status=$(curl -sL --proto '=https' --max-time 120 --max-filesize 500000000 "$url" -o published.zip -w '%{http_code}') || {
+            echo "::error::Download failed (curl $?)"; exit 1
           }
-          jq -c '.modfile | {id,version,filesize}' <<< "$mod"
-          url=$(jq -er '.modfile.download.binary_url | strings | select(startswith("https://"))' <<< "$mod")
-          curl -fsL --proto '=https' --max-time 120 --max-filesize 500000000 "$url" -o published.zip
+          echo "HTTP $status"
+          [[ "$status" == 200 ]] || { echo "::error::Download HTTP $status"; exit 1; }
       - name: Compare ZIP layouts without extracting files
         run: |
           python3 - <<'PY'
