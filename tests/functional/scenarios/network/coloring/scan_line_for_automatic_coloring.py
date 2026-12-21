@@ -8,10 +8,10 @@ from schemas.network import CommandsSchema
 
 class Scenario(vedro.Scenario):
     """
-    A new bus line received its generated name between scans.
-    The game scans the player's lines.
+    A new bus line received its suggested name between checks.
+    The game checks line names.
 
-    Expected result: the first scan sends exactly one color command for the new bus.
+    Expected result: The new line gets the town color once.
     """
 
     subject = 'scan line for automatic coloring'

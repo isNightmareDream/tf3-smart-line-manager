@@ -1,4 +1,3 @@
--- Minimal TF3 table and state hooks. The mod supplies the actual cell renderer.
 local function identity(v) return v end
 local function entry(params) return params.rowKey end
 local createdColumns = {}
@@ -57,6 +56,7 @@ local lines = {
 	[5] = { pax=true, town=11, townName="Zurich", vehicle="Bus" },
 }
 local names, selected, unselected, controls = {}, {}, {}, {}
+local selectedDepots = {}
 local fleetSizes = {}
 for id in pairs(lines) do fleetSizes[id] = 1 end
 local function fleetForLine(id)
@@ -125,6 +125,15 @@ api = { type={ComponentType={LINE=1}, ["enum"]={Carrier={ROAD=1,TRAM=2,RAIL=3,WA
 	util = { getPlayer = function() return player end, getEntityName = function(id) return names[id] or tostring(id) end },
 	system = { transportVehicleSystem = { getLine2VehicleMap = vehicleMap, getLineVehicles = fleetForLine } },
 } }
+local network
+if line_count then
+	local guiRequire = ug_require
+	network = dofile(stand_root .. "/network.lua")
+	modules["/gui/slm_network.lua"] = ug_require("/gui/slm_network.lua")
+	ug_require = guiRequire
+	lines = network.routes
+	rebuildUnselected()
+end
 local env = dofile(stand_root .. "/mod_env.lua")
 local function loadModule(path)
 	modules[path] = assert(loadfile(content_root .. path, "t", env))()
@@ -132,22 +141,22 @@ local function loadModule(path)
 end
 loadModule("/gui/slm_log.lua")
 loadModule("/gui/slm_settings.lua")
+loadModule("/gui/slm_selection.lua")
 loadModule("/gui/slm_group_rows.lua")
 loadModule("/gui/slm_groups.lua")
 local managerHooks = loadModule("/gui/slm_manager_hooks.lua")
 managerHooks.install()
-local rowKeys = {2,1,3,4,5,99,100}
+local rowKeys = network and network.ids or {2,1,3,4,5,99,100}
 local function renderWindow()
-	-- TF3 mounts the wrapper before translating the nested LineAndDepotList.
 	cursor = 0
-	builtin.Window({ id = "menu.management", content = {} })
+	builtin.Window({ id = "menu.management", tool = "management", content = {} })
 end
-local function render(hidden)
+local function render(hidden, missing)
 	renderWindow()
 	createdColumns = {}
 	observed.dirty = false
-	local function filter(id) return api.engine.entityExists(id) and id ~= hidden end
-	local t = builtin.DataTable({}, {
+	local function filter(id) return hidden ~= "all" and api.engine.entityExists(id) and id ~= hidden end
+	local params = {
 		columns={builtin.ColumnDesc{recipe=entry}}, rowKeys=rowKeys,
 		preferredInitialSelectionRowKey=editTarget,
 		userParam={lineAndDepotListApi={
@@ -161,15 +170,34 @@ local function render(hidden)
 			lineManagerStateRef=state({
 				lineListEntitiesSelected=selected,
 				lineListEntitiesUnselected=unselected,
-				depotListEntitiesSelected={},
+				depotListEntitiesSelected=selectedDepots,
 				depotListEntitiesUnselected={},
 			}, nil, function(v)
 				selected = v.lineListEntitiesSelected
 				unselected = v.lineListEntitiesUnselected
+				selectedDepots = v.depotListEntitiesSelected
 			end),
-			switchMode = function(mode) observed.switchMode = mode end,
+			switchMode = function(mode) observed.switchMode = mode[1] end,
 		}}, fnUserFilter=filter,
-	})
+	}
+	if missing then
+		local common = params.userParam.commonParams
+		local stateRef = common.lineManagerStateRef
+		local owner = ({
+			rowKeys = params, fnUserFilter = params, commonParams = params.userParam, lineAndDepotListApi = params.userParam,
+			scrollToRow = params.userParam.lineAndDepotListApi, lineManagerStateRef = common,
+			lineListEntitiesSelected = stateRef:get(), switchMode = common,
+		})[missing]
+		owner[missing] = nil
+	end
+	local t = builtin.DataTable({}, params)
+	if missing then
+		assert(t == params and t.userParam.slm == nil and t.initialSortColumn == nil)
+		assert(#createdColumns == 1 and t.columns[1] == createdColumns[1] and t.columns[1].recipe == entry)
+		assert(t.rowKeys == rowKeys or missing == "rowKeys")
+		assert(t.fnUserFilter == filter or missing == "fnUserFilter")
+		return t
+	end
 	local toolbar = t.children[1]
 	assert(toolbar.orientation == builtin.type.Orientation.Horizontal and #t.children == 2)
 	selector = toolbar.children[1]
@@ -188,7 +216,6 @@ local function render(hidden)
 		if control.meta.tooltip then observed.controlTooltips[control.meta.id] = control.meta.tooltip end
 	end
 	t = t.children[#t.children]
-	-- TF3 warns about every ColumnDesc created but not attached to the table.
 	assert(#createdColumns == 1 and createdColumns[1] == t.columns[1], "Unattached line manager column")
 	observed.originalRenderer = t.columns[1].recipe == entry
 	observed.originalFilter = t.fnUserFilter == filter
@@ -222,6 +249,7 @@ local function row(t, index)
 	return cell
 end
 return {
+	network = network,
 	window = builtin.Window,
 	reinstall = function()
 		local window, column, dataTable = builtin.Window, builtin.ColumnDesc, builtin.DataTable
@@ -239,6 +267,8 @@ return {
 		return entries
 	end,
 	addDepot = function(id) table.insert(rowKeys, id) end,
+	selectDepot = function(id) selectedDepots = {{entity=id}} end,
+	selectedDepots = function() return selectedDepots end,
 	replaceRow = function(index, id) rowKeys[index] = id end,
 	setVehicles = function(id, count) fleetSizes[id] = count end,
 	failVehicleRead = function(id)
@@ -256,7 +286,7 @@ return {
 		end
 	end,
 	clearSelection = function()
-		selected, unselected = {}, {}
+		selected, unselected, selectedDepots = {}, {}, {}
 		rebuildUnselected()
 	end,
 	selectedLineIds = function()
@@ -267,7 +297,6 @@ return {
 	end,
 	editLine = function(id)
 		if onOpen then onOpen("openVehicleManager", {openWithLineEntity=id}) end
-		-- A new selection changes the native prop. Reopening the same line requires a mod redraw.
 		if editTarget ~= id then observed.dirty = true end
 		editTarget = id
 		selected = {{entity=id}}
@@ -294,22 +323,29 @@ return {
 		onUnmount = nil
 		retained = {}
 		hooks, timer, step, editTarget, onOpen = {}, nil, nil, nil, nil
-		selected, unselected = {}, {}
+		selected, unselected, selectedDepots = {}, {}, {}
 		rebuildUnselected()
 	end,
 	refresh = function() timer() end,
 	unrelated = function(withRef)
-		-- Other tables must reach TF3 unchanged: same object, same fields.
-		local params = { userParam = {}, columns = {builtin.ColumnDesc{}, builtin.ColumnDesc{recipe=entry}} }
-		local before = {}
-		for key, value in pairs(params) do before[key] = value end
-		local result = withRef and builtin.DataTable({}, params) or builtin.DataTable(params)
-		if result ~= params then return false end
-		local count = 0
-		for key, value in pairs(params) do
-			count = count + 1
-			if before[key] ~= value then return false end
+		local first, second = {}, {recipe=entry}
+		local userParam, columns = {}, {builtin.ColumnDesc(first), builtin.ColumnDesc(second)}
+		local params = { userParam = userParam, columns = columns }
+		local result
+		if withRef then
+			result = builtin.DataTable({}, params)
+		else
+			result = builtin.DataTable(params)
 		end
-		return count == 2 and result.columns[2].recipe == entry
+		local function size(t)
+			local count = 0
+			for _ in pairs(t) do count = count + 1 end
+			return count
+		end
+		return result == params and size(params) == 2
+			and params.userParam == userParam and next(userParam) == nil
+			and params.columns == columns and size(columns) == 2
+			and columns[1] == first and next(first) == nil
+			and columns[2] == second and size(second) == 1 and second.recipe == entry
 	end,
 }

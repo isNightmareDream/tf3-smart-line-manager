@@ -13,9 +13,9 @@ from schemas.network import LineNameSchema
 class Scenario(vedro.Scenario):
     """
     A passenger line connects two towns.
-    The player previews the suggested name.
+    The player previews the line name.
 
-    Expected result: the name shows both towns or identifies a loop and its direction when known.
+    Expected result: The name shows both towns or identifies a loop and its direction of travel when known.
     """
 
     subject = 'preview intercity line name ({route})'

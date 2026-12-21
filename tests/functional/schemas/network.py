@@ -5,12 +5,22 @@ from library.enums.vehicle_type import VehicleType
 
 __all__ = [
     'ClassifyLinesResponseSchema',
+    'ColorCommandSchema',
     'CommandsSchema',
+    'CommonPaletteSchema',
+    'ExpandedPaletteSchema',
+    'FleetReadsSchema',
+    'GeographyReadsSchema',
+    'InitialPaletteSchema',
+    'LineColorsSchema',
     'LineIdSchema',
     'LineInfoSchema',
     'LineNameSchema',
     'LineNamesSchema',
+    'NameCommandSchema',
     'NetworkStatsSchema',
+    'ReplacedPaletteSchema',
+    'TownPaletteSchema',
 ]
 
 LineIdSchema = schema.int.min(1)
@@ -59,3 +69,22 @@ NetworkStatsSchema = schema.dict(
         'commands': schema.int.min(0),
     }
 )
+
+FleetReadsSchema = schema.dict({'maps': schema.int.min(0), 'lines': schema.int.min(0)})
+
+GeographyReadsSchema = schema.dict(
+    {
+        'names': schema.int.min(0),
+        'positions': schema.int.min(0),
+        'centers': schema.int.min(0),
+    }
+)
+
+TownPaletteSchema = schema.dict({10001: schema.int.min(0), ...: ...})
+
+CommonPaletteSchema = schema.dict({town: schema.int.min(0) for town in range(10001, 10014)})
+InitialPaletteSchema = CommonPaletteSchema + schema.dict({10014: schema.int.min(0)})
+ReplacedPaletteSchema = CommonPaletteSchema + schema.dict({10015: schema.int.min(0)})
+ExpandedPaletteSchema = ReplacedPaletteSchema + schema.dict({10016: schema.int.min(0)})
+
+LineColorsSchema = schema.dict({1: schema.list(schema.int).len(3), 2: schema.list(schema.float).len(3)})

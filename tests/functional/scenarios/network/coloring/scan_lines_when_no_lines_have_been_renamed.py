@@ -7,10 +7,10 @@ from schemas.network import NetworkStatsSchema
 
 class Scenario(vedro.Scenario):
     """
-    The player has not renamed any lines.
+    The player has yet to rename any lines.
     The game checks line names for the first time.
 
-    Expected result: no lines are analyzed or recolored.
+    Expected result: The game skips network analysis and coloring.
     """
 
     subject = 'scan lines when no lines have been renamed ({setting})'

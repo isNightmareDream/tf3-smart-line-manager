@@ -7,10 +7,10 @@ from schemas.network import LineNameSchema
 
 class Scenario(vedro.Scenario):
     """
-    A stop was renamed while the preview was open.
-    The player requests another preview.
+    The player renamed a stop while the preview was open.
+    The player requests the line name again.
 
-    Expected result: the old name remains until the cached preview expires.
+    Expected result: The old name remains until the preview expires, then the new name appears.
     """
 
     subject = 'preview line name after renaming a stop ({reason})'

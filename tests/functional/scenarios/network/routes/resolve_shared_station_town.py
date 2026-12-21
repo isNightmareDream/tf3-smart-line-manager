@@ -1,19 +1,28 @@
 import vedro
+from d42 import schema
 
-from contexts.network import created_network_with_shared_station
+from contexts.naming import classified_shared_station_with_one_town
+from interfaces.network import NetworkApi
 
 
 class Scenario(vedro.Scenario):
-    subject = 'resolve the town of a shared station when its first member has no town'
+    """
+    The first station in a shared station group belongs to no town.
+    The player groups the lines and previews the route name.
 
-    def given_a_town_on_the_second_member_only(self):
-        self.game = created_network_with_shared_station()
-        self.game.stationTowns[10003] = None
+    Expected result: Both the group and the name identify the York–Leeds line as intercity.
+    """
 
-    def when_classifying_and_previewing(self):
-        self.intercity = self.game.classify()[1].intercity
-        self.preview = self.game.rename(1)
+    subject = 'resolve a shared station town'
 
-    def then_both_should_identify_intercity_service(self):
-        assert self.intercity is True
-        assert self.preview == 'Intercity · Bus 01: York — Leeds'
+    def given_classified_shared_station_with_one_town(self):
+        self.game, self.intercity = classified_shared_station_with_one_town()
+
+    def when_preview_name(self):
+        self.preview = NetworkApi(self.game).preview_name(line_id=1)
+
+    def then_classification_should_identify_intercity_service(self):
+        assert self.intercity == schema.bool(True)
+
+    def and_the_preview_should_show_both_towns(self):
+        assert self.preview == schema.str('Intercity · Bus 01: York — Leeds')

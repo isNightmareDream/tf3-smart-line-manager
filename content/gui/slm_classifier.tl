@@ -1,5 +1,5 @@
--- Classify a route using a station index shared by one network snapshot.
 local record Options
+	fleets : {Engine.Entity : {Engine.Entity}}
 	names : boolean
 	cargo : boolean
 	separator : string
@@ -39,11 +39,13 @@ local record LineInfo
 	label : string
 	source : integer
 	cargo : string
+	industryStop : integer
+	industryShown : boolean
 end
 
 local record Naming
 	cleanName : function(string, string) : string
-	baseName : function(string, {Stop}, {Stop}, {Engine.Entity : integer}, integer, string) : (string, string, string)
+	baseName : function(string, {Stop}, {Stop}, {Engine.Entity : integer}, integer, string, Stop) : (string, string, string, boolean)
 end
 local naming = ug_require "/gui/slm_naming.tl" as Naming
 
@@ -59,10 +61,9 @@ end
 local record Stations
 	groupTown : function(Engine.Entity, {Engine.Entity : Engine.Entity}) : StationInfo
 	build : function({Engine.Entity : Engine.Entity}, {Engine.Entity : TownData}) : {Engine.Entity : StationInfo}
-	isSingleOutputIndustry : function(string) : boolean
+	confirmsCargo : function(StationInfo, Engine.Component.Line.Stop, CargoTypeId) : boolean
 end
 
--- If the module fails to load, fall back to naming lines from the current station names.
 local stations : Stations = nil
 local record Logger
 	report : function(string, boolean, any)
@@ -85,7 +86,6 @@ local record StationIndex
 	modelKinds : {integer : string}
 end
 
--- Short vehicle codes are language-independent and always Latin.
 local VEHICLE_CODES : {string : string} = {
 	Bus = "BU", ["Electric bus"] = "EB", Truck = "TK", Tram = "TM",
 	Train = "TN", Ship = "SH", Plane = "PL", Helicopter = "HE",
@@ -95,6 +95,7 @@ local VEHICLE_CODES : {string : string} = {
 local function stationIndex(options : Options) : StationIndex
 	local map = api.engine.system.stationSystem.getStation2TownMap()
 	local index : StationIndex = {
+		fleets = options.fleets,
 		byGroup = {}, byStation = map, modelKinds = {}, options = options, stops = {}, towns = {},
 		passengerSlot = api.res.cargoTypeRep.getPassengerCargoTypeId() + 1,
 	}
@@ -111,11 +112,13 @@ local function stationIndex(options : Options) : StationIndex
 	return index
 end
 
--- Only geography is shared. Loading rules belong to each line's stop config.
 local function resolveStop(sg : Engine.Entity, index : StationIndex) : Stop
 	local stop : Stop = { sg = sg }
 	local info = index.byGroup[sg]
-	if stations and not info then info = stations.groupTown(sg, index.byStation) end
+	if stations and not info then
+		info = stations.groupTown(sg, index.byStation)
+		index.byGroup[sg] = info
+	end
 	if info then
 		stop.townEntity = info.town
 		stop.name = info.place
@@ -170,7 +173,6 @@ local function isPassengerLine(line : Engine.Component.Line, passengerSlot : int
 	return false
 end
 
--- Count each loading stop once, even when it accepts several products.
 local function cargoStats(line : Engine.Component.Line, passengerSlot : integer) : (integer, integer, {integer})
 	local counts : {integer : integer} = {}
 	local loadingStops : {integer} = {}
@@ -186,7 +188,6 @@ local function cargoStats(line : Engine.Component.Line, passengerSlot : integer)
 		end
 		if loadsHere then loadingStops[#loadingStops + 1] = i end
 	end
-	-- The lowest cargo slot wins ties regardless of iteration order.
 	local primary, highest, distinct : integer, integer, integer = nil, 0, 0
 	for slot, count in pairs(counts) do
 		distinct = distinct + 1
@@ -197,36 +198,34 @@ local function cargoStats(line : Engine.Component.Line, passengerSlot : integer)
 	return primary, distinct, loadingStops
 end
 
--- Only called for a single cargo: every loading stop supplies that product.
-local function cargoObvious(stops : {Stop}, loadingStops : {integer}) : boolean
+local function cargoObvious(line : Engine.Component.Line, loadingStops : {integer}, index : StationIndex, cargo : CargoTypeId) : boolean
 	if not stations then return false end
 	for __, i in ipairs(loadingStops) do
-		local industry = stops[i].industry
-		if not industry or not stations.isSingleOutputIndustry(industry) then return false end
+		local stop = line.stops[i]
+		if not stations.confirmsCargo(index.byGroup[stop.stationGroup], stop, cargo) then return false end
 	end
 	return true
 end
 
-local function topCargo(line : Engine.Component.Line, stops : {Stop}, index : StationIndex) : (string, integer)
+local function topCargo(line : Engine.Component.Line, stops : {Stop}, index : StationIndex) : (string, integer, integer)
 	local options = index.options
 	local primary, distinct, loadingStops = cargoStats(line, index.passengerSlot)
-	if not primary then return nil, nil end
+	if not primary then return nil, nil, nil end
 
-	-- There is no unload mask. Only infer direction for a single loading
-	-- endpoint with exactly one possible destination.
 	local source : integer = nil
 	if #stops == 2 and #loadingStops == 1 and stops[1].sg ~= stops[2].sg then
 		source = loadingStops[1]
 	end
-	if options.names and distinct == 1 and cargoObvious(stops, loadingStops) then return nil, source end
-	-- Load slots are one-based; cargoTypeRep uses zero-based IDs.
+	local industryStop : integer = nil
+	if options.names and distinct == 1 and cargoObvious(line, loadingStops, index, primary - 1) then
+		if stops[loadingStops[1]].name then industryStop = loadingStops[1] end
+	end
 	local cargoType = api.res.cargoTypeRep.get(primary - 1) as CargoType
 	local name = cargoType.name
 	if options.names and distinct > 1 then name = name .. ", +" .. tostring(distinct - 1) end
-	return name, source
+	return name, source, industryStop
 end
 
--- Keep the key untranslated so grouping and naming use the same classification.
 local function vehicleKind(carrier : Carrier, pax : boolean) : string
 	local E = api.type["enum"].Carrier
 	if carrier == E.RAIL then return "Train" end
@@ -255,7 +254,6 @@ local function modelKind(modelId : integer, kind : string) : string
 	return kind
 end
 
--- A vehicle must be compatible with every stop, not just one shared station.
 local function stopKind(line : Engine.Component.Line, pax : boolean) : (Carrier, string)
 	local counts : {Carrier : integer} = {}
 	local modes : {TransportMode : integer} = {}
@@ -308,7 +306,6 @@ local function classifyVehicle(id : Engine.Entity, line : Engine.Component.Line,
 	return stopKind(line, pax)
 end
 
--- Keep the first stop in each town for display; identity is never the translated label.
 local function townStats(stops : {Stop}) : ({Stop}, {Engine.Entity : integer})
 	local order : {Stop} = {}
 	local counts : {Engine.Entity : integer} = {}
@@ -322,8 +319,6 @@ local function townStats(stops : {Stop}) : ({Stop}, {Engine.Entity : integer})
 	return order, counts
 end
 
--- Compare resolved values, never engine component references. A lazy position
--- from the previous pass must be read again before it can be trusted.
 local function sameRoute(previous : {Stop}, stops : {Stop}) : boolean
 	if #previous ~= #stops then return false end
 	for i, stop in ipairs(stops) do
@@ -348,14 +343,15 @@ local function analyze(lineEntity : Engine.Entity, index : StationIndex, previou
 	local pax = isPassengerLine(line, index.passengerSlot)
 	local carrier, vehicle = classifyVehicle(lineEntity, line, pax, index)
 	local options = index.options
-	local cargo, source : string, integer = nil, nil
-	if not pax and (options.names or options.cargo) then cargo, source = topCargo(line, stops, index) end
+	local cargo, source, industryStop : string, integer, integer = nil, nil, nil
+	if not pax and (options.names or options.cargo) then cargo, source, industryStop = topCargo(line, stops, index) end
 	local label : string = nil
 	if options.names then
 		label = _(vehicle)
 		if options.codes then label = VEHICLE_CODES[vehicle] or label end
 		if previous and previous.pax == pax and previous.carrier == carrier and previous.vehicle == vehicle
 			and previous.label == label and previous.cargo == cargo and previous.source == source
+			and previous.industryStop == industryStop
 			and sameRoute(previous.route, stops) then return previous end
 	end
 	local order, counts = townStats(stops)
@@ -370,7 +366,9 @@ local function analyze(lineEntity : Engine.Entity, index : StationIndex, previou
 	}
 	if options.names then
 		info.route, info.label, info.cargo, info.source = stops, label, cargo, source
-		info.head, info.tail, info.via = naming.baseName(label, stops, order, counts, source, options.separator or "·")
+		info.industryStop = industryStop
+		info.head, info.tail, info.via, info.industryShown = naming.baseName(
+			label, stops, order, counts, source, options.separator or "·", industryStop and stops[industryStop])
 	end
 	if options.cargo then info.cargo = cargo end
 	return info

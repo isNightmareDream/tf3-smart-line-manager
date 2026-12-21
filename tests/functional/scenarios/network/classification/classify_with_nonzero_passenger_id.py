@@ -1,21 +1,25 @@
 import vedro
 
-from contexts.network import created_network_with_lines
+from contexts.network import created_network_with_second_passenger_slot
+from interfaces.network import NetworkApi
+from schemas.network import ClassifyLinesResponseSchema
 
 
 class Scenario(vedro.Scenario):
-    subject = 'classify a cargo slot before the passenger slot'
+    """
+    Mail comes before passengers in the cargo list.
+    The player groups the lines by cargo.
 
-    def given_passengers_in_the_second_slot(self):
-        self.game = created_network_with_lines(count=2)
-        self.game.setPassengerId(1)
-        for stop in self.game.routes[2].stops.values():
-            stop.stopConfig.load[1], stop.stopConfig.load[2] = False, True
+    Expected result: The first line carries mail and the second carries passengers.
+    """
 
-    def when_classifying_lines(self):
-        self.lines = self.game.classifyWithCargo()
+    subject = 'classify cargo with nonzero passenger id'
+
+    def given_created_network_with_second_passenger_slot(self):
+        self.game = created_network_with_second_passenger_slot()
+
+    def when_classify_lines(self):
+        self.lines = NetworkApi(self.game).classify_lines(with_cargo=True)
 
     def then_cargo_and_passengers_are_distinct(self):
-        assert not self.lines[1].pax
-        assert self.lines[1].cargo == 'Mail'
-        assert self.lines[2].pax
+        assert self.lines == ClassifyLinesResponseSchema % [{'pax': False, 'cargo': 'Mail'}, {'pax': True}]

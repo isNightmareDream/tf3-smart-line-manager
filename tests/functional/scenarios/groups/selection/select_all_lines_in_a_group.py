@@ -1,33 +1,28 @@
 import vedro
-from d42 import schema
 
 from contexts.groups import expanded_bus_group, fetched_selection
-from schemas.groups import GroupRowsSchema
+from interfaces.line_manager import LineManagerApi
+from schemas.groups import GroupRowsSchema, LineSelectionSchema
 
 
 class Scenario(vedro.Scenario):
     """
-    The player has expanded Buses in the vehicle view.
-    The player uses the select control of the York subgroup.
+    The bus group is expanded.
+    The player clicks the selection button in York’s header.
 
-    Expected result: the lines directly in the subgroup become selected.
+    Expected result: All bus lines in York are selected.
     """
 
     subject = 'select all lines in a leaf group'
 
     def given_expanded_buses(self):
-        self.manager = expanded_bus_group()
+        self.game = expanded_bus_group()
 
     def when_select_york(self):
-        self.response = self.manager.select_group('      +  York  (2)')
+        self.response = LineManagerApi(self.game).select_group('      +  York  (2)')
 
     def then_it_should_select_the_subgroup_lines(self):
-        assert fetched_selection(self.manager) == schema.list(
-            [
-                schema.int(1),
-                schema.int(2),
-            ]
-        )
+        assert fetched_selection(self.game) == LineSelectionSchema % [1, 2]
 
     def and_it_should_show_the_selected_counts(self):
         assert self.response == GroupRowsSchema % [

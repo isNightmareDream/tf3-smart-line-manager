@@ -2,16 +2,17 @@ import vedro
 from d42 import schema
 
 from contexts.groups import created_line_manager
+from interfaces.line_manager import LineManagerApi
 from library.enums.grouping_mode import GroupingMode
 from schemas.groups import GroupRowsSchema
 
 
 class Scenario(vedro.Scenario):
     """
-    All groups in the manager are collapsed.
-    The player clicks Edit in the line details panel.
+    All groups are collapsed.
+    The player clicks the edit button on a line’s info panel.
 
-    Expected result: the manager expands only the groups containing the line and scrolls to it.
+    Expected result: Only groups containing that line expand. The list scrolls to the line.
     """
 
     subject = 'edit line when groups are collapsed ({case})'
@@ -87,14 +88,16 @@ class Scenario(vedro.Scenario):
         self.case, self.mode, self.line_id, self.expected = case, mode, line_id, expected
 
     def given_manager(self):
-        self.manager = created_line_manager(mode=self.mode)
+        self.game = created_line_manager(mode=self.mode)
 
     def when_edit_line(self):
-        self.response = self.manager.edit_line(self.line_id)
+        self.response = LineManagerApi(self.game).edit_line(self.line_id)
 
-    def then_it_should_reveal_only_the_target_branch(self):
-        assert self.manager.rerender_requested is True
+    def then_it_should_request_a_redraw(self):
+        assert self.game.rerender_requested == schema.bool(True)
+
+    def and_it_should_reveal_only_the_target_branch(self):
         assert self.response == GroupRowsSchema % self.expected
 
     def and_it_should_scroll_to_the_line(self):
-        assert self.manager.ui.observed.scrolledTo == schema.int(self.line_id)
+        assert self.game.ui.observed.scrolledTo == schema.int(self.line_id)

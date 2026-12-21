@@ -1,24 +1,25 @@
 import vedro
 
 from contexts.groups import selected_bus_lines
+from interfaces.line_manager import LineManagerApi
 from schemas.groups import GroupRowsSchema
 
 
 class Scenario(vedro.Scenario):
     """
-    The player selected two buses in York.
+    Two bus lines in York are selected.
     The player collapses the bus group.
 
-    Expected result: the collapsed heading shows the hidden selection count.
+    Expected result: The header shows how many selected lines are hidden.
     """
 
     subject = 'collapse bus group with selected lines'
 
     def given_selected_lines(self):
-        self.manager = selected_bus_lines()
+        self.game = selected_bus_lines()
 
     def when_collapse_bus_group(self):
-        self.response = self.manager.click('−  Buses  (3)  ·  3  veh.')
+        self.response = LineManagerApi(self.game).click('−  Buses  (3)  ·  3  veh.')
 
     def then_it_should_show_the_selected_count(self):
         assert self.response == GroupRowsSchema % [

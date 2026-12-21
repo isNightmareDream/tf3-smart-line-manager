@@ -55,7 +55,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           [[ "$(git rev-parse "$TAG^{commit}")" == "$(git rev-parse HEAD)" ]]
-          previous=$(git describe --tags --match 'v[0-9]*' --abbrev=0 HEAD^)
+          previous=$(python3 scripts/version.py --previous)
           git log --no-merges --format='- %s' "$previous..HEAD" > build/notes.md
           zip="build/tf3-smart-line-manager-${TAG#v}.zip"
           mv build/mod.zip "$zip"

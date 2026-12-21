@@ -1,8 +1,3 @@
--- Smart Line Manager: optional coloring of newly renamed lines.
--- The vanilla dialog only sets the name, so we watch line names: a name that has
--- just changed to its generated name is our signal to apply the color.
--- Nothing is saved in the game state.
-
 local record LineInfo
 	generatedName : string
 	pax : boolean
@@ -34,7 +29,6 @@ local logger = ug_require "/gui/slm_log.lua" as Logger
 local CHECK_INTERVAL_US = 500000
 local EPS = 0.002
 
--- Capture existing names on the first GUI update, independently of frame rate.
 local clock : Clock = nil
 local nextCheck : integer = 0
 local lastPlayer : Engine.Entity = nil
@@ -73,7 +67,6 @@ local function scan()
 		end
 	end
 	if #changed > 0 then
-		-- Reuse the complete name map when reserving route numbers.
 		local lines = network.generateNames(ids, player, names)
 		for __, line in ipairs(changed) do
 			local info = lines[line]

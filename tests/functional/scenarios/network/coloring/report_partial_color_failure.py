@@ -1,47 +1,50 @@
 import vedro
+from d42 import schema
 
-from contexts.network import created_network_with_lines, fetched_commands
+from contexts.coloring import retried_coloring_after_partial_failures
+from contexts.network import fetched_commands
+from interfaces.network import NetworkApi
 from library.enums.command_type import CommandType
 from schemas.network import CommandsSchema
 
 
 class Scenario(vedro.Scenario):
-    subject = 'report color recovery only after a successful coloring batch'
+    """
+    The game tries to color two lines, but only the first changes color.
+    The game checks again once the problem is fixed.
 
-    def given_two_lines_and_a_failed_color_command(self):
-        self.game = created_network_with_lines(count=2)
-        self.log = self.game.captureLog()
-        self.game.tick()
-        self.game.failColor(2)
+    Expected result: The log shows one warning and one recovery message. The second line gets its color.
+    """
 
-    def when_two_partial_failures_are_followed_by_a_successful_batch(self):
-        for _ in range(2):
-            for line in (1, 2):
-                self.game.names[line] = self.game.rename(line)
-            self.game.tick()
-            self.game.tick()
-            for line in (1, 2):
-                self.game.names[line] = 'Manual'
-            self.game.tick()
+    subject = 'report partial line color failure'
 
-        self.before_recovery = fetched_commands(self.game)
-        self.warnings = list(self.log.values())
-        self.game.failColor(None)
-        self.game.names[2] = self.game.rename(2)
-        self.game.tick()
-        self.game.tick()
+    def given_retried_coloring_after_partial_failures(self):
+        self.game, self.log, self.before_recovery, self.warnings = retried_coloring_after_partial_failures()
 
-    def then_neither_an_idle_scan_nor_a_partial_success_should_clear_the_failure(self):
-        assert len(self.warnings) == 1
-        assert self.warnings[0].startswith('warning: [SLM] Line coloring failed: line 2:')
-        assert 'color command failed' in self.warnings[0]
+    def when_scan_lines(self):
+        NetworkApi(self.game).scan_lines()
+
+    def then_the_failure_should_be_reported_once(self):
+        assert self.warnings == schema.list(
+            [schema.str.contains('warning: [SLM] Line coloring failed: line 2:')]
+        )
+
+    def and_the_warning_should_identify_the_failed_command(self):
+        assert self.warnings == schema.list([schema.str.contains('color command failed')])
+
+    def and_only_the_first_line_should_be_colored_before_recovery(self):
         assert self.before_recovery == CommandsSchema % [
             {'type': CommandType.COLOR, 'lineId': 1, 'color': [0.85, 0.1275, 0.1275]},
             {'type': CommandType.COLOR, 'lineId': 1, 'color': [0.85, 0.1275, 0.1275]},
         ]
 
-    def and_a_successful_batch_should_report_recovery_once(self):
-        assert list(self.log.values()) == [*self.warnings, 'message: [SLM] Line coloring recovered']
+    def and_recovery_should_be_reported_once(self):
+        assert list(self.log.values()) == schema.list(schema.str) % [
+            *self.warnings,
+            'message: [SLM] Line coloring recovered',
+        ]
+
+    def and_the_second_line_should_receive_its_color(self):
         assert fetched_commands(self.game) == CommandsSchema % [
             *self.before_recovery,
             {'type': CommandType.COLOR, 'lineId': 2, 'color': [0.85, 0.1275, 0.1275]},

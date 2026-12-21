@@ -1,24 +1,25 @@
 import vedro
 
 from contexts.groups import created_line_manager
+from interfaces.line_manager import LineManagerApi
 from schemas.groups import GroupRowsSchema
 
 
 class Scenario(vedro.Scenario):
     """
-    The network contains bus, intercity and truck lines and a depot.
-    The player opens the line manager.
+    The network has local buses, an intercity line, a truck and a depot.
+    The player opens the Line Manager.
 
-    Expected result: the manager should show collapsed groups, including Depots.
+    Expected result: The line and depot groups appear collapsed.
     """
 
     subject = 'open line manager with grouped lines'
 
     def given_created_line_manager(self):
-        self.manager = created_line_manager()
+        self.game = created_line_manager()
 
     def when_open_line_manager(self):
-        self.response = self.manager.rows()
+        self.response = LineManagerApi(self.game).rows()
 
     def then_it_should_show_collapsed_groups(self):
         assert self.response == GroupRowsSchema % [

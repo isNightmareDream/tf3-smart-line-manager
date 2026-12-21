@@ -1,4 +1,3 @@
--- Controls, cells and render state for the line manager.
 local react = ug_require "::/gui/main/react.lua"
 local builtin = ug_require "::/gui/main/builtin.lua"
 local groupRows = ug_require "/gui/slm_group_rows.lua"
@@ -83,8 +82,6 @@ local function toolbar(mode, selectMode, setAll, allOpen, sections)
 	}
 end
 
--- Wraps the manager content and owns the section toggles. The line list keeps
--- the reveal flag in sync, so hidden sections open for a single selected line.
 local sectionToggles = react.RegisterRecipe("SlmSectionToggles", function(p)
 	local sections = react.useRef({}):get()
 	local vehicles = react.useState(false)
@@ -103,7 +100,6 @@ local sectionToggles = react.RegisterRecipe("SlmSectionToggles", function(p)
 	}
 end)
 
--- Existing cells retain userParam, so read the latest headers through a stable ref.
 local cell = react.RegisterRecipe("SmartLineGroupCell", function(params)
 	local cache = params.userParam.slm:get()
 	local header = cache.headers[params.rowKey]
@@ -143,7 +139,6 @@ local function applyGrouping(params, cacheRef, mode, player, redraw)
 	if not ok then return nil end
 	cache.headers = headers
 
-	-- Native sorting by row key would put every negative header before every line.
 	local position = {}
 	for index, id in ipairs(rows) do position[id] = index end
 	params.meta = { localKey = "slm-table-" .. mode }
@@ -159,16 +154,31 @@ local function applyGrouping(params, cacheRef, mode, player, redraw)
 	}, allOpen
 end
 
+local function managerSelection(params)
+	assert(type(params.rowKeys) == "table", "missing rowKeys")
+	assert(type(params.fnUserFilter) == "function", "missing fnUserFilter")
+	local user = assert(params.userParam, "missing userParam")
+	local list = assert(user.lineAndDepotListApi, "missing lineAndDepotListApi")
+	assert(type(list.scrollToRow) == "function", "missing scrollToRow")
+	local common = assert(user.commonParams, "missing commonParams")
+	assert(type(common.switchMode) == "function", "missing switchMode")
+	local ref = assert(common.lineManagerStateRef, "missing lineManagerStateRef")
+	assert(type(ref.set) == "function", "missing lineManagerStateRef.set")
+	local manager = ref:get()
+	assert(type(manager.lineListEntitiesSelected) == "table", "missing lineListEntitiesSelected")
+	assert(type(manager.lineListEntitiesUnselected) == "table", "missing lineListEntitiesUnselected")
+	return #manager.lineListEntitiesSelected == 1
+end
+
 local function prepareList(entry, params, sections)
+	local compatible, oneLine = pcall(managerSelection, params)
+	report("Manager list", compatible, oneLine)
 	local player = api.engine.util.getPlayer()
-	local mode = sessionModes[player] or settings.groupingMode()
-	-- Keep the content wrapper's reveal flag in sync with the selection.
+	local mode = compatible and (sessionModes[player] or settings.groupingMode()) or Mode.OFF
 	if sections then
-		local manager = params.userParam.commonParams.lineManagerStateRef:get()
-		local oneLine = #manager.lineListEntitiesSelected == 1
+		if not compatible then oneLine = true end
 		if sections.oneLine:old() ~= oneLine then sections.oneLine:set(oneLine) end
 	end
-	-- Keep the hook order unchanged even when switching to the native list.
 	local refresh = react.useState(false)
 	local cacheRef = react.useRef(nil)
 	if not cacheRef:get() then
@@ -184,7 +194,6 @@ local function prepareList(entry, params, sections)
 	react.onStepTimer(function()
 		if mode ~= Mode.OFF then invalidate() end
 	end, REFRESH_SECONDS, false)
-	-- Reopening the same line or depot leaves the native selection key unchanged.
 	react.onEvent("openVehicleManager", function(_, event)
 		local cache = cacheRef:get()
 		local target = event and (event.openWithLineEntity or event.openWithDepotEntity)
@@ -193,7 +202,6 @@ local function prepareList(entry, params, sections)
 			redraw()
 		end
 	end)
-	-- The native table ref is ready only after the expanded rows are mounted.
 	react.onStep(function()
 		local cache = cacheRef:get()
 		local target = cache.scrollTo
@@ -203,6 +211,11 @@ local function prepareList(entry, params, sections)
 			params.userParam.lineAndDepotListApi.scrollToRow(target, true)
 		end
 	end)
+
+	if not compatible then
+		cacheRef:get().key = nil
+		return nil
+	end
 
 	local function selectMode(value)
 		sessionModes[player] = value

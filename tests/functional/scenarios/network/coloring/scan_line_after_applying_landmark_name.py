@@ -9,10 +9,10 @@ from schemas.network import CommandsSchema
 
 class Scenario(vedro.Scenario):
     """
-    Two bus lines share their endpoints. The player applies a suggested name that includes an intermediate stop.
-    The game checks for changes to line names.
+    Two bus lines share both endpoints.
+    The player applies a name that includes an intermediate stop and the game checks the lines.
 
-    Expected result: only the renamed bus line receives the town color.
+    Expected result: Only the renamed line gets the town color.
     """
 
     subject = 'scan line after applying landmark name'

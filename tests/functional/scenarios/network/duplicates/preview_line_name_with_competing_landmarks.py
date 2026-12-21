@@ -7,10 +7,11 @@ from schemas.network import LineNameSchema
 
 class Scenario(vedro.Scenario):
     """
-    Several bus lines share their endpoints but serve different intermediate stops.
-    The player previews the suggested name.
+    Lines with the same endpoints serve different intermediate stops.
+    The player previews the line name.
 
-    Expected result: the name favors a less common stop, taking landmark priority and name length into account.
+    Expected result: The name includes a distinctive landmark chosen by rarity, priority, stop order and name
+    length.
     """
 
     subject = 'preview line name with competing landmarks ({case})'

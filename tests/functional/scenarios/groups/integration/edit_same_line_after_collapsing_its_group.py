@@ -2,24 +2,25 @@ import vedro
 from d42 import schema
 
 from contexts.groups import collapsed_group_after_editing_line
+from interfaces.line_manager import LineManagerApi
 from schemas.groups import GroupRowsSchema
 
 
 class Scenario(vedro.Scenario):
     """
-    The player collapses the group containing the line being edited and clicks Edit on the same line again.
+    The player has collapsed the group containing the line being edited.
+    The player opens the same line for editing again.
 
-    Expected result: the group reopens and the list scrolls to the line.
+    Expected result: The group expands and the list scrolls to the line.
     """
 
     subject = 'edit same line after collapsing its group'
 
     def given_collapsed_group(self):
-        self.manager = collapsed_group_after_editing_line()
-        self.line_id = 1
+        self.game, self.line_id = collapsed_group_after_editing_line()
 
     def when_edit_same_line(self):
-        self.response = self.manager.edit_line(self.line_id)
+        self.response = LineManagerApi(self.game).edit_line(self.line_id)
 
     def then_it_should_reopen_the_group(self):
         assert self.response == GroupRowsSchema % [
@@ -34,7 +35,7 @@ class Scenario(vedro.Scenario):
         ]
 
     def and_it_should_scroll_to_the_line(self):
-        assert self.manager.ui.observed.scrolledTo == schema.int(self.line_id)
+        assert self.game.ui.observed.scrolledTo == schema.int(self.line_id)
 
     def and_it_should_schedule_a_redraw(self):
-        assert self.manager.rerender_requested is True
+        assert self.game.rerender_requested == schema.bool(True)

@@ -1,29 +1,32 @@
 import vedro
 
-from contexts.network import created_network_with_lines, fetched_commands
+from contexts.coloring import reached_color_check_interval
+from contexts.network import fetched_commands
+from interfaces.network import NetworkApi
 from library.enums.command_type import CommandType
 from schemas.network import CommandsSchema
 
 
 class Scenario(vedro.Scenario):
-    subject = 'check colors after half a second regardless of frame count'
+    """
+    Just under half a second has passed since the line was renamed.
+    The game processes the next frame exactly half a second after the rename.
 
-    def given_renamed_line(self):
-        self.game = created_network_with_lines(count=1)
-        self.game.frame()
-        self.game.names[1] = self.game.rename(1)
+    Expected result: The game issues the color command only when the half-second interval ends.
+    """
 
-    def when_many_frames_pass_and_the_interval_expires(self):
-        self.game.advance(499_999)
-        for _ in range(120):
-            self.game.frame()
+    subject = 'check colors by elapsed time'
 
-        self.before = fetched_commands(self.game)
-        self.game.advance(1)
-        self.game.frame()
+    def given_reached_color_check_interval(self):
+        self.game, self.before = reached_color_check_interval()
 
-    def then_the_color_should_only_change_at_the_boundary(self):
-        assert self.before == CommandsSchema.len(0)
+    def when_process_frame(self):
+        NetworkApi(self.game).process_frame()
+
+    def then_no_command_should_precede_the_interval(self):
+        assert self.before == CommandsSchema % []
+
+    def and_the_boundary_should_trigger_coloring(self):
         assert fetched_commands(self.game) == CommandsSchema % [
             {'type': CommandType.COLOR, 'lineId': 1, 'color': [0.85, 0.1275, 0.1275]},
         ]

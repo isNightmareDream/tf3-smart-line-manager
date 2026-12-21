@@ -8,10 +8,11 @@ from schemas.network import LineNameSchema
 
 class Scenario(vedro.Scenario):
     """
-    The line has stops and may already have vehicles assigned.
-    The player previews the suggested name.
+    The line has stops and may or may not have vehicles assigned.
+    The player previews the line name.
 
-    Expected result: the name reflects the assigned fleet or, for an empty fleet, the types that serve every stop.
+    Expected result: The assigned vehicles determine the mode of transport. Without vehicles, the game checks which
+    mode all stops support.
     """
 
     subject = 'preview line name with vehicle and stop types ({case})'

@@ -1,19 +1,28 @@
 import vedro
+from d42 import schema
 
-from contexts.naming import created_line_around_square
+from contexts.naming import created_opposite_loops
+from interfaces.network import NetworkApi
 
 
 class Scenario(vedro.Scenario):
-    subject = 'opposite loops share the airport landmark but have separate route numbers'
+    """
+    Two loops serve the airport in opposite directions.
+    The player previews the line name.
 
-    def given_two_opposite_loops(self):
-        self.game = created_line_around_square(clockwise=True, closed=True, count=2)
-        self.game.names[10004] = 'Airport'
-        for i, station in enumerate((10004, 10003, 10002, 10005, 10004), 1):
-            self.game.routes[2].stops[i] = self.game.stop(station)
+    Expected result: Both names include the airport and their arrows point in opposite directions.
+    """
 
-    def when_previewing_both(self):
-        self.names = [self.game.rename(i) for i in (1, 2)]
+    subject = 'preview opposite loops'
+
+    def given_created_opposite_loops(self):
+        self.game = created_opposite_loops()
+
+    def when_preview_names(self):
+        self.names = NetworkApi(self.game).preview_names([1, 2])
 
     def then_keep_both_directions(self):
-        assert self.names == ['York · Bus 01: Airport Loop ↻', 'York · Bus 02: Airport Loop ↺']
+        assert self.names == schema.list(schema.str) % [
+            'York · Bus 01: Airport Loop ↻',
+            'York · Bus 02: Airport Loop ↺',
+        ]

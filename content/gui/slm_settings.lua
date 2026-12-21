@@ -1,11 +1,12 @@
+local report = ug_require("/gui/slm_log.lua").report
 local MOD_ID = "isnightmaredream_smart_line_namer"
--- Button values returned by getModParams are one-based, unlike JSON defaultIndex.
 local Mode = { VEHICLE = 1, TOWN = 2, SERVICE = 3, CARGO = 4, OFF = 5 }
 local M = { Mode = Mode }
 
 local function setting(key)
-	if not api.engine.config then return nil end
+	if not api.engine.config or not api.engine.config.getModParams then return nil end
 	local ok, all = pcall(api.engine.config.getModParams)
+	report("Mod settings", ok, all)
 	local params = ok and all and all[MOD_ID]
 	if params then return params[key] end
 	return nil
@@ -17,7 +18,6 @@ function M.groupingMode()
 	return Mode.VEHICLE
 end
 
--- The game may not have supplied its settings yet. Cache only explicit values.
 local colorsEnabled
 function M.colorsEnabled()
 	if colorsEnabled ~= nil then return colorsEnabled end
@@ -27,7 +27,6 @@ function M.colorsEnabled()
 	return colorsEnabled
 end
 
--- Values match name_separator in mod.json: "·", ":", "|".
 function M.nameSeparator()
 	local index = tonumber(setting("name_separator"))
 	if index == 2 then return ":" end

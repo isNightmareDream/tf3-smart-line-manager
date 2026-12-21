@@ -1,10 +1,19 @@
 import vedro
+from d42 import schema
 
-from contexts.groups import expanded_all_groups
+from contexts.groups import changed_network, fetched_entity_ids
+from interfaces.line_manager import LineManagerApi
 
 
 class Scenario(vedro.Scenario):
-    subject = 'update expanded groups before the timer fires ({change})'
+    """
+    Lines or depots in expanded groups have changed.
+    The Line Manager refreshes the list before the timer fires.
+
+    Expected result: The current lines and depots appear in the correct order.
+    """
+
+    subject = 'update cached group rows ({change})'
 
     @vedro.params('rename', [2, 1, 5, 4, 3, 99])
     @vedro.params('add depot', [1, 2, 5, 4, 3, 98, 99])
@@ -14,20 +23,11 @@ class Scenario(vedro.Scenario):
         self.change = change
         self.expected = expected
 
-    def given_expanded_groups(self):
-        self.manager = expanded_all_groups()
+    def given_changed_network_with_expanded_groups(self):
+        self.game = changed_network(self.change)
 
-    def when_the_network_changes(self):
-        ui = self.manager.ui
-        if self.change == 'rename':
-            ui.names[1], ui.names[2] = 'Bus 10', 'Bus 2'
-        elif self.change == 'add depot':
-            ui.addDepot(98)
-        elif self.change == 'replace depot':
-            ui.replaceRow(6, 98)
-        else:
-            ui.observed.deleted = 1
-        self.rows = self.manager.rows()
+    def when_redrawing_the_list(self):
+        self.rows = LineManagerApi(self.game).rows()
 
     def then_the_visible_entities_should_be_current(self):
-        assert [row for row in self.rows if isinstance(row, int)] == self.expected
+        assert fetched_entity_ids(self.rows) == schema.list(schema.int.min(1)) % self.expected

@@ -1,26 +1,36 @@
 import vedro
+from d42 import schema
 
-from contexts.groups import created_line_manager
+from contexts.groups import failed_classification
+from interfaces.line_manager import LineManagerApi
+from schemas.groups import GroupRowsSchema, NativeListSchema
 
 
 class Scenario(vedro.Scenario):
-    subject = 'restore the native column and filter when grouping fails'
+    """
+    Line types cannot be identified.
+    The player opens the filtered list.
+
+    Expected result: The default list works with the filter applied and the log shows a warning about the error.
+    """
+
+    subject = 'restore native column on grouping error'
 
     def given_unavailable_classification(self):
-        self.manager = created_line_manager()
-        self.manager.ui.failBuild()
+        self.game = failed_classification()
 
     def when_opening_the_filtered_list(self):
-        self.rows = self.manager.rows(hidden=1)
+        self.rows = LineManagerApi(self.game).rows(hidden=1)
 
-    def then_the_native_list_should_still_work(self):
-        observed = self.manager.ui.observed
-        assert observed.originalRenderer and observed.originalFilter
-        assert not observed.groupingEnabled
-        assert self.rows == [2, 3, 4, 5, 99]
-        assert 'classification unavailable' in observed.warning
+    def then_it_should_keep_the_native_list(self):
+        assert dict(self.game.ui.observed) == NativeListSchema % {
+            'originalRenderer': True,
+            'originalFilter': True,
+            'groupingEnabled': False,
+        }
 
-    def and_grouping_should_recover_on_the_next_render(self):
-        self.manager.ui.observed.failBuild = False
-        self.manager.rows()
-        assert self.manager.ui.observed.groupingEnabled
+    def and_it_should_filter_the_rows(self):
+        assert self.rows == GroupRowsSchema % [2, 3, 4, 5, 99]
+
+    def and_it_should_report_the_failure(self):
+        assert self.game.ui.observed.warning == schema.str.contains('classification unavailable')

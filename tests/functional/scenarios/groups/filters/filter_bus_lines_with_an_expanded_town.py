@@ -1,58 +1,39 @@
 import vedro
 
-from contexts.groups import (
-    expanded_bus_routes_in_york,
-    fetched_group_counts,
-    fetched_rows_without_counts,
-)
+from contexts.groups import expanded_york_with_unequal_fleets
+from interfaces.line_manager import LineManagerApi
 from schemas.groups import GroupRowsSchema
 
 
 class Scenario(vedro.Scenario):
     """
-    York has two visible bus lines.
+    Two bus lines are visible in York.
     The player filters out one line.
 
-    Expected result: the manager should update both counts and keep the town open.
+    Expected result: The town and group counts update. York stays expanded.
     """
 
     subject = 'filter bus lines with an expanded town'
 
     def given_expanded_bus_routes_in_york(self):
-        self.manager = expanded_bus_routes_in_york()
+        self.game = expanded_york_with_unequal_fleets()
 
     def when_filter_bus_lines(self):
-        self.response = self.manager.rows(hidden=1)
+        self.response = LineManagerApi(self.game).rows(hidden=1)
 
     def then_it_should_update_group_counts(self):
-        assert fetched_group_counts(self.response) == GroupRowsSchema % [
-            'Buses  (2)',
-            'York  (1)',
-            'Zurich  (1)',
-            'Intercity  (1)',
-            'Buses  (1)',
-            'Trucks  (1)',
-            'York  (1)',
-            'Depots  (1)',
-        ]
-
-    def and_it_should_keep_york_open(self):
-        assert fetched_rows_without_counts(self.response[:3]) == GroupRowsSchema % [
-            '−  Buses',
-            '      −  York',
+        assert self.response == GroupRowsSchema % [
+            '−  Buses  (2)  ·  3  veh.',
+            '      −  York  (1)  ·  2  veh.',
             2,
-        ]
-
-    def and_it_should_expand_other_matches(self):
-        assert fetched_rows_without_counts(self.response[3:]) == GroupRowsSchema % [
-            '      −  Zurich',
+            '      −  Zurich  (1)  ·  1  veh.',
             5,
-            '−  Intercity',
-            '      −  Buses',
+            '−  Intercity  (1)  ·  1  veh.',
+            '      −  Buses  (1)  ·  1  veh.',
             4,
-            '−  Trucks',
-            '      −  York',
+            '−  Trucks  (1)  ·  1  veh.',
+            '      −  York  (1)  ·  1  veh.',
             3,
-            '−  Depots',
+            '−  Depots  (1)',
             99,
         ]

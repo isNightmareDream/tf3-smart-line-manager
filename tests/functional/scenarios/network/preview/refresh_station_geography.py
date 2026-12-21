@@ -1,34 +1,35 @@
 import vedro
+from d42 import schema
 
-from contexts.network import created_network_with_lines
+from contexts.preview import removed_station_after_locating_stops
+from interfaces.network import NetworkApi
+from schemas.network import GeographyReadsSchema
 
 
 class Scenario(vedro.Scenario):
-    subject = 'refresh missing coordinates and removed station constructions on the next preview'
+    """
+    Two lines serve stops with identical names and no coordinates.
+    The player previews the names again when coordinates become available and again after a station is removed.
 
-    def given_two_shared_stops_without_coordinates(self):
-        self.game = created_network_with_lines(count=2)
-        for station in (10002, 10003):
-            self.game.constructions[station] = -1
-            self.game.names[station] = 'Square'
+    Expected result: The preview shows one label at first, then districts, then stop names after removal.
+    """
 
-    def when_coordinates_appear_and_a_construction_is_removed(self):
-        self.initial = self.game.rename(1)
-        self.reads = dict(self.game.geoReads)
-        self.game.position(10002, 0, 0)
-        self.game.position(10003, 0, 700)
-        self.game.advance(250_000)
-        self.located = self.game.rename(1)
-        self.game.constructions[10003] = None
-        self.game.names[10003] = 'Garden'
-        self.game.advance(250_000)
-        self.removed = self.game.rename(1)
+    subject = 'refresh cached station geography'
 
-    def then_the_station_index_should_supply_both_lines(self):
-        assert self.initial == 'York · Bus 01: Square'
-        assert self.reads['positions'] == 2
-        assert self.reads['centers'] == 2
+    def given_removed_station_after_locating_stops(self):
+        self.game, self.initial, self.reads, self.located = removed_station_after_locating_stops()
 
-    def and_the_preview_should_track_each_change(self):
-        assert self.located == 'York · Bus 01: Center — North'
-        assert self.removed == 'York · Bus 01: Square — Garden'
+    def when_preview_name(self):
+        self.removed = NetworkApi(self.game).preview_name(line_id=1)
+
+    def then_the_initial_name_should_use_the_stop_label(self):
+        assert self.initial == schema.str('York · Bus 01: Square')
+
+    def and_both_lines_should_share_station_data(self):
+        assert self.reads == GeographyReadsSchema % {'positions': 2, 'centers': 2}
+
+    def and_positions_should_determine_the_districts(self):
+        assert self.located == schema.str('York · Bus 01: Center — North')
+
+    def and_removing_the_station_should_restore_stop_names(self):
+        assert self.removed == schema.str('York · Bus 01: Square — Garden')

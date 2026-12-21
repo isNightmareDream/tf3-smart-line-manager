@@ -1,11 +1,10 @@
--- Build the line hierarchy and flatten visible groups into TF3 row keys.
+local selection = ug_require "/gui/slm_selection.lua"
 local network = ug_require "/gui/slm_network.lua"
 local report = ug_require("/gui/slm_log.lua").report
 
 local Mode = ug_require("/gui/slm_settings.lua").Mode
 local expandedByView = {}
 
--- Compare digit runs by length before their digits, so Line 2 precedes Line 10.
 local function naturalKey(name)
 	return (name:gsub("%d+", function(number)
 		local digits = number:gsub("^0+", "")
@@ -24,9 +23,6 @@ local vehicleGroups = {
 	Plane = "Planes", Helicopter = "Helicopters", ["Air transport"] = "Air transport",
 }
 
--- IDs are independent of translated captions. The parent path distinguishes
--- e.g. York under Buses from York under Trams.
--- Keep the first stop in each town for display; identity is never the translated label.
 local function addToGroup(parent, id, label)
 	local group = parent.byId[id]
 	if not group then
@@ -75,7 +71,6 @@ local function lineGroup(root, mode, info)
 	end
 
 	if intercity then
-		-- Intercity passenger routes group by vehicle in the vehicle and town views.
 		local group = addToGroup(root, "Intercity")
 		return addToGroup(group, vehicle)
 	end
@@ -88,26 +83,6 @@ local function lineGroup(root, mode, info)
 	end
 	local transport = addToGroup(root, vehicle)
 	return addToGroup(transport, townId, townName)
-end
-
--- Selection changes independently of the hierarchy and the filter.
-local function selectionCounts(common, groupOf)
-	local manager = common and common.lineManagerStateRef and common.lineManagerStateRef:get()
-	local selected = {}
-	local function count(items)
-		for _, item in ipairs(items or {}) do
-			local group = groupOf[item.entity]
-			while group and group.parent do
-				selected[group] = (selected[group] or 0) + 1
-				group = group.parent
-			end
-		end
-	end
-	if manager then
-		count(manager.lineListEntitiesSelected)
-		count(manager.depotListEntitiesSelected)
-	end
-	return selected
 end
 
 local function sameRows(previous, rows)
@@ -133,59 +108,6 @@ local function splitRows(rowKeys)
 	return lines, depots, ids
 end
 
--- Resolve the entire fleet before changing either selection.
-local function syncVehicles(managerRef, changed, select)
-	local manager = managerRef and managerRef:get()
-	local vmApi = manager and manager:getApi()
-	if not vmApi then return false end
-	local vehicles = {}
-	for _, id in ipairs(changed) do
-		local fleet = api.engine.system.transportVehicleSystem.getLineVehicles(id)
-		for _, vehicle in ipairs(fleet) do vehicles[#vehicles + 1] = vehicle end
-	end
-	if select then vmApi.addVehiclesToVehicleListAndSelect(vehicles)
-	else vmApi.removeVehiclesFromVehicleList(vehicles) end
-	return true
-end
-
-local function toggleGroupLines(ids, params, redraw)
-	local common = params.userParam.commonParams
-	local state = common.lineManagerStateRef
-	local current = state:get()
-	local want = {}
-	for _, id in ipairs(ids) do want[id] = true end
-	local selectedCount = 0
-	for _, ear in ipairs(current.lineListEntitiesSelected) do
-		if want[ear.entity] then selectedCount = selectedCount + 1 end
-	end
-	local select = selectedCount < #ids
-	local selected, unselected, changed = {}, {}, {}
-	for _, ear in ipairs(current.lineListEntitiesSelected) do
-		if not select and want[ear.entity] then
-			changed[#changed + 1] = ear.entity
-			unselected[#unselected + 1] = ear
-		else selected[#selected + 1] = ear end
-	end
-	for _, ear in ipairs(current.lineListEntitiesUnselected) do
-		if select and want[ear.entity] then
-			changed[#changed + 1] = ear.entity
-			selected[#selected + 1] = ear
-		else unselected[#unselected + 1] = ear end
-	end
-	local ok, synced = pcall(syncVehicles, common.vehicleManagerRef, changed, select)
-	if not ok or synced then report("Vehicle selection", ok, synced) end
-	if not ok then return end
-	state:set({
-		lineListEntitiesSelected = selected,
-		lineListEntitiesUnselected = unselected,
-		depotListEntitiesSelected = current.depotListEntitiesSelected,
-		depotListEntitiesUnselected = current.depotListEntitiesUnselected,
-	})
-	common.switchMode({"MAIN", nil})
-	redraw()
-end
-
--- Count the vehicles of every group once per rebuild.
 local function sumVehicles(group, vehicles)
 	local total = 0
 	for _, id in ipairs(group.entries) do
@@ -198,19 +120,35 @@ local function sumVehicles(group, vehicles)
 	return total
 end
 
-local function vehicleCounts(lines)
+local function readFleets(lines)
 	local ok, map = pcall(api.engine.system.transportVehicleSystem.getLine2VehicleMap)
 	report("Fleet counts", ok and map ~= nil, map or "missing vehicle map")
 	if not ok or not map then return nil end
-	local counts = {}
+	local counts, fleets = {}, map
+	local attempted, failure
 	for _, id in ipairs(lines) do
 		local fleet = map[id]
-		counts[id] = fleet and #fleet or 0
+		if fleet == nil then
+			if fleets == map then
+				fleets = {}
+				for line, vehicles in pairs(map) do fleets[line] = vehicles end
+			end
+			attempted = true
+			local found, vehicles = pcall(api.engine.system.transportVehicleSystem.getLineVehicles, id)
+			if not found or not vehicles then
+				failure = failure or "line " .. id .. ": " .. tostring(vehicles)
+				vehicles = {}
+			end
+			fleet = vehicles
+			fleets[id] = fleet
+		end
+		counts[id] = #fleet
 	end
-	return counts
+	if attempted then report("Missing fleet lookup", failure == nil, failure) end
+	if failure then return nil, fleets end
+	return counts, fleets
 end
 
--- TF3 rejects deleted entities too. Hide them without activating search expansion.
 local function markHidden(ids, filter, hidden)
 	local filtered = false
 	for _, id in ipairs(ids) do
@@ -241,7 +179,6 @@ local function groupRows(cache, mode, hidden)
 			root.groupOf[id] = group
 		end
 	end
-	-- Keep the depot group last regardless of the translated label.
 	table.sort(root.children, byLabel)
 	for _, id in ipairs(cache.depots) do
 		if hidden[id] == nil then
@@ -258,14 +195,11 @@ local function groupRows(cache, mode, hidden)
 	return root
 end
 
--- The native predicate combines search with the other filters. A narrowed
--- list opens by default and must never overwrite the unfiltered view.
 local function expansionState(cache, view, filteredLines, filteredDepots, depotGroup)
 	expandedByView[view] = expandedByView[view] or {}
 	if not filteredLines and not filteredDepots then return expandedByView[view], false end
 	if not cache.filtered then
 		cache.filtered = {}
-		-- A depot-only search must not expand unrelated line groups.
 		if not filteredLines then
 			for id, open in pairs(expandedByView[view]) do cache.filtered[id] = open end
 			if depotGroup then cache.filtered[depotGroup.id] = true end
@@ -291,7 +225,6 @@ local function appendEntries(rows, group)
 		rows[#rows + 1] = entries[1]
 		return
 	end
-	-- A rename can change the order before the next periodic refresh.
 	local names = group.names or {}
 	local changed = false
 	for _, id in ipairs(entries) do
@@ -315,7 +248,7 @@ end
 
 local function visibleRows(cache, root, expanded, defaultOpen, redraw, params)
 	local rows, headers, keys = {}, {}, {}
-	local selected = selectionCounts(params.userParam.commonParams, root.groupOf)
+	local selected = selection.counts(params.userParam.commonParams, root.groupOf)
 	local allOpen = true
 	local function appendGroup(group, indent)
 		local open = expanded[group.id]
@@ -323,8 +256,6 @@ local function visibleRows(cache, root, expanded, defaultOpen, redraw, params)
 		if not open then allOpen = false end
 		local text = headerText(group, open, indent, selected[group])
 
-		-- TF3 retains cells by row key. Allocate a new negative key when the
-		-- caption changes so a cached cell cannot show an outdated count.
 		local selectable = not group.isDepots and #group.children == 0 and #group.entries > 0
 		local signature = group.id .. (selectable and ":select:" or ":") .. text
 		local id = cache.keys[signature]
@@ -342,7 +273,7 @@ local function visibleRows(cache, root, expanded, defaultOpen, redraw, params)
 		}
 		if selectable then
 			header.select = function()
-				toggleGroupLines(group.entries, params, redraw)
+				selection.toggleGroupLines(group.entries, params, redraw)
 			end
 		end
 		headers[id] = header
@@ -363,8 +294,9 @@ local function build(params, cache, mode, player, redraw)
 	if cache.key ~= view or not sameRows(cache.ids, params.rowKeys) then
 		local lines, depots, ids = splitRows(params.rowKeys)
 		local classify = mode == Mode.CARGO and network.classifyWithCargo or network.classify
-		cache.info = classify(lines)
-		cache.vehicles = vehicleCounts(lines)
+		local counts, fleets = readFleets(lines)
+		cache.info = classify(lines, fleets)
+		cache.vehicles = counts
 		cache.lines, cache.depots, cache.ids = lines, depots, ids
 		cache.key, cache.tree = view, nil
 	end
@@ -379,8 +311,6 @@ local function build(params, cache, mode, player, redraw)
 	if not cache.tree then cache.tree = groupRows(cache, mode, hidden) end
 	local root = cache.tree
 	local expanded, defaultOpen = expansionState(cache, view, filteredLines, filteredDepots, root.byId.Depots)
-	-- TF3 keeps the initial row key after opening Edit. Consume it once so
-	-- later redraws respect manual collapses and ordinary selection changes.
 	local target = params.preferredInitialSelectionRowKey
 	local targetGroup = root.groupOf[target]
 	if cache.editTarget ~= target or cache.editPlayer ~= player then

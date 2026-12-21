@@ -1,24 +1,25 @@
 import vedro
 
 from contexts.groups import created_line_manager
+from interfaces.line_manager import LineManagerApi
 from schemas.groups import GroupRowsSchema
 
 
 class Scenario(vedro.Scenario):
     """
-    The Trucks group contains one route.
-    The player expands Trucks.
+    The truck group contains one line.
+    The player expands the truck group.
 
-    Expected result: the manager should group the truck by its origin town.
+    Expected result: The line appears under its town of origin.
     """
 
     subject = 'expand trucks group with one line'
 
     def given_created_line_manager(self):
-        self.manager = created_line_manager()
+        self.game = created_line_manager()
 
     def when_expand_trucks_group(self):
-        self.response = self.manager.click('+  Trucks  (1)  ·  1  veh.')
+        self.response = LineManagerApi(self.game).click('+  Trucks  (1)  ·  1  veh.')
 
     def then_it_should_show_the_origin_town(self):
         assert self.response == GroupRowsSchema % [

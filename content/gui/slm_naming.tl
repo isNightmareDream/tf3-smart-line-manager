@@ -1,5 +1,3 @@
--- Build both sides of the route number before network-wide allocation.
-
 local record TownData
 	name : string
 	x : number
@@ -29,10 +27,8 @@ local geography = ug_require "/gui/slm_geography.lua" as Geography
 
 local DASH = " — "
 local SEP = " · "
--- What the line list and the auto-rename dialog show without cutting (from screenshots).
 local MAX_LINE_CHARS = 45
 
--- A non-default separator replaces both name junctions; "·" keeps the classic look.
 local function townJunction(sep : string) : string
 	if sep ~= "·" then return " " .. sep .. " " end
 	return SEP
@@ -43,7 +39,6 @@ local function routeJunction(sep : string) : string
 	return ": "
 end
 
--- Number of characters (not bytes) in a UTF-8 string.
 local function utf8Len(s : string) : integer
 	local n = 0
 	for i = 1, #s do
@@ -59,12 +54,12 @@ local function trim(s : string) : string
 	return s
 end
 
--- Lua patterns work on bytes, so non-ASCII text («, —, Cyrillic) must never go into
--- a character class: "[«»]" would delete single bytes shared with Cyrillic letters.
--- All matching below is done with plain substring search instead.
 local QUOTES = { "«", "»", "“", "”", "„", "\"" }
 local STATION_PREFIXES = { "Станция ", "станция ", "Station ", "station " }
--- Only dashes with spaces around: "Town — Place", but not "Zheleznogorsk-Ilimsky".
+local NUMBERED_STOPS : {string : boolean} = {
+	["Bus Stop"] = true, Stop = true, Station = true, ["Road Stop"] = true, ["Road Station"] = true,
+	["Автобусная остановка"] = true, ["Остановка"] = true, ["Станция"] = true, ["Дорожная остановка"] = true,
+}
 local SEPARATORS = { " — ", " – ", " - " }
 
 local function removeAll(s : string, sub : string) : string
@@ -84,7 +79,6 @@ local function startsWith(s : string, prefix : string) : boolean
 	return s:sub(1, #prefix) == prefix
 end
 
--- Splits "Town — Place" at the first separator; nil when there is none.
 local function splitFirst(s : string) : (string, string)
 	local bestA, bestB : integer, integer = nil, nil
 	for __, sep in ipairs(SEPARATORS) do
@@ -95,7 +89,6 @@ local function splitFirst(s : string) : (string, string)
 	return s:sub(1, bestA - 1), s:sub(bestB + 1)
 end
 
--- "Station «York» — East" -> "East"; "Station «York»" -> "York".
 local function cleanName(s : string, town : string) : string
 	if not s then return nil end
 	for __, q in ipairs(QUOTES) do s = removeAll(s, q) end
@@ -113,6 +106,17 @@ local function cleanName(s : string, town : string) : string
 	s = trim(s)
 	if s == "" then return nil end
 	return s
+end
+
+local function customStopName(raw : string, town : string) : string
+	local name = cleanName(raw, town)
+	if not name or name == town or name:match("^%d+$") then return nil end
+	local numbered = name:match("^(.+) #%d+$") or name:match("^(.+) №%d+$")
+	local base = numbered or name:match("^(.+) %d+$")
+	if base and NUMBERED_STOPS[base] then return nil end
+	if town and (numbered == town or (numbered or name) == town .. " Station") then return nil end
+	if name:match("^#%d+$") or name:match("^№%d+$") then return nil end
+	return name
 end
 
 local function directionName(dx : number, dy : number, radius : number) : string
@@ -153,7 +157,6 @@ end
 
 local LANDMARK_ORDER = {"RailStation", "Airport", "BusStation", "Port", "Center", "IndustrialZone"}
 
--- A language switch can change route text even when vehicle codes stay Latin.
 local function languageKey() : string
 	local labels = {_("MainStation"), _("via"), _("Loop"), _("Intercity"),
 		_("East"), _("West"), _("North"), _("South"),
@@ -197,19 +200,18 @@ local function busiestTown(order : {Stop}, counts : {Engine.Entity : integer}, s
 	return best
 end
 
--- Ends of a line that stays inside one town: station names, or directions
--- from the town center when the station names do not tell them apart.
-local function localEnds(first : Stop, last : Stop) : string
+local function localEnds(first : Stop, last : Stop, industry : Stop) : (string, boolean)
 	local a, b = stationLabel(first), stationLabel(last)
 	if not a or not b or a == b then
 		local da, db = directionEnds(first, last)
-		if da and db and da ~= db then return pair(da, db) end
+		if da and db and da ~= db then return pair(da, db), false end
 	end
-	return pair(a, b)
+	local shown = industry ~= nil and a ~= b and
+		((first == industry and a == first.name) or (last == industry and b == last.name))
+	return pair(a, b), shown
 end
 
 local function intercityRoute(first : Stop, last : Stop, order : {Stop}, counts : {Engine.Entity : integer}) : (string, string)
-	-- Unassigned stops may precede the first known town.
 	local origin = first.town and first or order[1]
 	local destination = last
 	if not last.town or last.townEntity == origin.townEntity then
@@ -219,8 +221,6 @@ local function intercityRoute(first : Stop, last : Stop, order : {Stop}, counts 
 	return origin.town .. DASH .. destination.town, via and via.town or nil
 end
 
--- Recognize a return journey even if the final visit to the origin is
--- implicit. A-B-C-B and A-B-C-B-A both turn around at C.
 local function turnaround(stops : {Stop}, intercity : boolean) : (Stop, Stop)
 	local n = #stops
 	if stops[1].sg == stops[n].sg then n = n - 1 end
@@ -239,7 +239,6 @@ local function turnaround(stops : {Stop}, intercity : boolean) : (Stop, Stop)
 			end
 		end
 		if symmetric then
-			-- A shifted route has no designated origin.
 			if start > 1 and (intercity and a.town or a.name or "") > (intercity and b.town or b.name or "") then
 				return b, a
 			end
@@ -253,9 +252,9 @@ local function cargoSuffix(cargo : string) : string
 	return cargo and (" (" .. cargo .. ")") or ""
 end
 
-local function formatRoute(group : string, vehicle : string, route : string, via : string, sep : string) : (string, string, string)
+local function formatRoute(group : string, vehicle : string, route : string, via : string, sep : string, industryShown : boolean) : (string, string, string, boolean)
 	local head = group and (group .. townJunction(sep) .. vehicle) or vehicle
-	return head, route and (routeJunction(sep) .. route) or "", via
+	return head, route and (routeJunction(sep) .. route) or "", via, industryShown
 end
 
 local function freightEnd(stop : Stop, intercity : boolean) : string
@@ -263,11 +262,11 @@ local function freightEnd(stop : Stop, intercity : boolean) : string
 	return stationLabel(stop) or stop.town
 end
 
-local function freightRoute(first : Stop, last : Stop, source : integer, intercity : boolean) : string
+local function freightRoute(first : Stop, last : Stop, source : integer, intercity : boolean) : (string, boolean)
 	if source == 2 then first, last = last, first end
 	local from, to = freightEnd(first, intercity), freightEnd(last, intercity)
-	if not from or not to or from == to then return nil end
-	return from .. " → " .. to
+	if not from or not to or from == to then return nil, false end
+	return from .. " → " .. to, from == first.name
 end
 
 local function loopLabel(stops : {Stop}, originTown : string) : string
@@ -286,13 +285,13 @@ local function loopLabel(stops : {Stop}, originTown : string) : string
 	return loop
 end
 
-local function baseName(vehicle : string, stops : {Stop}, order : {Stop}, counts : {Engine.Entity : integer}, source : integer, sep : string) : (string, string, string)
+local function baseName(vehicle : string, stops : {Stop}, order : {Stop}, counts : {Engine.Entity : integer}, source : integer, sep : string, industry : Stop) : (string, string, string, boolean)
 	local first, last = stops[1], stops[#stops]
 	local intercity = #order >= 2
 	local group = intercity and _("Intercity") or (order[1] and order[1].town)
 	if source then
-		local route = freightRoute(first, last, source, intercity)
-		if route then return formatRoute(group, vehicle, route, nil, sep) end
+		local route, sourceShown = freightRoute(first, last, source, intercity)
+		if route then return formatRoute(group, vehicle, route, nil, sep, industry ~= nil and sourceShown) end
 	end
 
 	local origin, turn = turnaround(stops, intercity)
@@ -300,21 +299,23 @@ local function baseName(vehicle : string, stops : {Stop}, order : {Stop}, counts
 		first, last = origin, turn
 	else
 		local loop = loopLabel(stops, intercity and order[1].town or nil)
-		if loop then return formatRoute(group or stationLabel(first), vehicle, loop, nil, sep) end
+		if loop then return formatRoute(group or stationLabel(first), vehicle, loop, nil, sep, false) end
 	end
 	if intercity then
 		local route, via = intercityRoute(first, last, order, counts)
-		return formatRoute(group, vehicle, route, via, sep)
+		return formatRoute(group, vehicle, route, via, sep, false)
 	end
 	if group then
-		return formatRoute(group, vehicle, localEnds(first, last), nil, sep)
+		local route, shown = localEnds(first, last, industry)
+		return formatRoute(group, vehicle, route, nil, sep, shown)
 	end
 	local place, other = stationLabel(first), last.town or stationLabel(last)
 	local head = place and (place .. townJunction(sep) .. vehicle) or vehicle
-	return head, other and other ~= place and (DASH .. other) or "", nil
+	local shown = last == industry and other ~= place and other == last.name
+	return head, other and other ~= place and (DASH .. other) or "", nil, shown
 end
 
 return {
-	cleanName = cleanName, baseName = baseName, withVia = withVia, cargoSuffix = cargoSuffix,
+	cleanName = cleanName, customStopName = customStopName, baseName = baseName, withVia = withVia, cargoSuffix = cargoSuffix,
 	landmarkPriority = landmarkPriority, landmarks = landmarks, languageKey = languageKey,
 }

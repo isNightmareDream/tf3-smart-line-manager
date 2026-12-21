@@ -1,25 +1,36 @@
 import vedro
+from d42 import schema
 
-from contexts.groups import opened_line_manager
+from contexts.groups import selected_line_in_collapsed_group
+from interfaces.line_manager import LineManagerApi
+from schemas.groups import GroupBuildsSchema
 
 
 class Scenario(vedro.Scenario):
-    subject = 'update selection counts without rereading line components'
+    """
+    One line in a collapsed group is selected.
+    The player clears the selection.
 
-    def given_collapsed_groups(self):
-        self.manager = opened_line_manager()
-        self.reads = self.manager.ui.observed.componentReads
+    Expected result: The selection indicator disappears without rereading the lines or rebuilding the groups.
+    """
 
-    def when_selecting_a_line(self):
-        self.manager.ui.selectLine(1)
-        self.rows = self.manager.rows()
+    subject = 'reuse groups on selection'
 
-    def then_the_count_should_follow_the_selection(self):
-        assert self.rows[0].endswith('Selected: 1')
-        self.manager.ui.clearSelection()
-        assert 'Selected' not in self.manager.rows()[0]
+    def given_selected_line(self):
+        self.game, self.reads, self.selected_rows = selected_line_in_collapsed_group()
+
+    def when_clearing_selection(self):
+        self.rows = LineManagerApi(self.game).clear_selection()
+
+    def then_the_heading_should_have_shown_one_selected_line(self):
+        assert self.selected_rows == schema.list([schema.str.regex(r'Selected: 1\Z'), ...])
+
+    def and_the_selection_marker_should_disappear(self):
+        assert self.rows == schema.list([schema.str.regex(r'\A(?![\s\S]*Selected)'), ...])
 
     def and_the_snapshot_should_be_reused(self):
-        assert self.manager.ui.observed.componentReads == self.reads
-        assert self.manager.ui.observed.builds == 1
-        assert self.manager.ui.observed.treeBuilds == 1
+        assert dict(self.game.ui.observed) == GroupBuildsSchema % {
+            'componentReads': self.reads,
+            'builds': 1,
+            'treeBuilds': 1,
+        }

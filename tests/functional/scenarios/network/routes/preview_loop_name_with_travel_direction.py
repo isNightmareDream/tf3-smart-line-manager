@@ -8,9 +8,9 @@ from schemas.network import LineNameSchema
 class Scenario(vedro.Scenario):
     """
     A bus follows a loop around a square.
-    The player previews the suggested name.
+    The player previews the line name.
 
-    Expected result: the arrow shows the direction of travel around the loop.
+    Expected result: An arrow shows the direction of travel around the loop.
     """
 
     subject = 'preview loop name with travel direction (clockwise={clockwise}, closed={closed})'

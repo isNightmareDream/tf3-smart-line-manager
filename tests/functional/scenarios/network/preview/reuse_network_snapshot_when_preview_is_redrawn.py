@@ -2,15 +2,15 @@ import vedro
 
 from contexts.network import fetched_network_stats, redrawn_line_preview
 from interfaces.network import NetworkApi
-from schemas.network import LineNameSchema, NetworkStatsSchema
+from schemas.network import FleetReadsSchema, LineNameSchema, NetworkStatsSchema
 
 
 class Scenario(vedro.Scenario):
     """
-    The player has a network of 1,000 lines and an open preview.
-    The same preview is redrawn within the cache lifetime.
+    The network has 1,000 lines and the preview window is open.
+    The game redraws the name before the preview expires.
 
-    Expected result: the network is analyzed only once.
+    Expected result: The name stays the same. The game checks the network and vehicles only once.
     """
 
     subject = 'reuse network snapshot when preview is redrawn'
@@ -34,5 +34,4 @@ class Scenario(vedro.Scenario):
         assert self.response == LineNameSchema % 'York · Bus 01: Center — North'
 
     def and_it_should_read_the_fleet_in_one_call(self):
-        assert self.game.fleetReads.maps == 1
-        assert self.game.fleetReads.lines == 0
+        assert dict(self.game.fleetReads) == FleetReadsSchema % {'maps': 1, 'lines': 0}

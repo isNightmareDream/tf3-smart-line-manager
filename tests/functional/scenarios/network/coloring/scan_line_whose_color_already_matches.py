@@ -7,11 +7,10 @@ from schemas.network import CommandsSchema
 
 class Scenario(vedro.Scenario):
     """
-    A new line already carries the color the mod would pick.
-    The player applies its suggested name.
-    The game checks for changed names.
+    The line already has the suggested color.
+    The player applies the suggested name and the game checks the lines.
 
-    Expected result: the line keeps its color and the scan sends no commands.
+    Expected result: The line needs no further color change.
     """
 
     subject = 'scan line whose color already matches the suggestion'
@@ -26,4 +25,4 @@ class Scenario(vedro.Scenario):
         NetworkApi(self.game).scan_lines()
 
     def then_it_should_send_no_color_command(self):
-        assert fetched_commands(self.game) == CommandsSchema.len(0)
+        assert fetched_commands(self.game) == CommandsSchema % []

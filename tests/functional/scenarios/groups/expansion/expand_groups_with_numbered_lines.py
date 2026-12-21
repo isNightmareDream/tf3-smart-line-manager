@@ -1,24 +1,25 @@
 import vedro
 
 from contexts.groups import created_numbered_bus_lines
+from interfaces.line_manager import LineManagerApi
 from schemas.groups import GroupRowsSchema
 
 
 class Scenario(vedro.Scenario):
     """
-    Three buses have Cyrillic names ending in 10, 2 and 1.
+    Three bus lines have Cyrillic names ending in 10, 2 and 1.
     The player expands all groups.
 
-    Expected result: buses appear in numeric order within their town.
+    Expected result: The lines appear in numerical order within the town: 1, 2, 10.
     """
 
     subject = 'expand groups with numbered lines'
 
     def given_numbered_bus_lines(self):
-        self.manager = created_numbered_bus_lines()
+        self.game = created_numbered_bus_lines()
 
     def when_expand_groups(self):
-        self.response = self.manager.press('toggle-all')
+        self.response = LineManagerApi(self.game).press('toggle-all')
 
     def then_it_should_sort_the_names_naturally(self):
         assert self.response == GroupRowsSchema % [

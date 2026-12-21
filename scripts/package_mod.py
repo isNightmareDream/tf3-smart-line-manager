@@ -38,13 +38,11 @@ def package(output: Path) -> None:
         raise FileNotFoundError(license_target)
 
     with ZipFile(output, 'w') as archive:
-        # Fixed timestamps keep retries of the same release reproducible.
         for path in files:
             data = (root / path).read_bytes()
             if path.suffix == '.json':
                 json.loads(data)
             if path == license_target:
-                # TF3 rejects extensionless files. Keep the MIT notice in a Lua comment.
                 data += b'\n--[[\n' + (root / 'LICENSE').read_bytes() + b'\n]]\n'
             name = f'{mod_id}/{path.as_posix()}'
             archive.writestr(ZipInfo(name), data, ZIP_DEFLATED)

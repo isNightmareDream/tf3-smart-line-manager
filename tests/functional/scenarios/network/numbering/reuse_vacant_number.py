@@ -6,7 +6,14 @@ from schemas.network import LineNamesSchema
 
 
 class Scenario(vedro.Scenario):
-    subject = 'reuse a deleted route number without renumbering surviving lines'
+    """
+    The player has deleted the second bus line and created a new one.
+    The player previews the line name.
+
+    Expected result: The new line gets number 02 and the others keep their numbers.
+    """
+
+    subject = 'reuse a vacant number'
 
     def given_a_new_line_after_removing_the_second_bus(self):
         self.game = created_network_with_vacant_number()

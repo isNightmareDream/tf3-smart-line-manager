@@ -1,19 +1,25 @@
 import vedro
+from d42 import schema
 
-from contexts.groups import opened_line_manager
+from contexts.groups import fetched_section_classes, reopened_manager_with_previous_callback
+from interfaces.line_manager import LineManagerApi
 
 
 class Scenario(vedro.Scenario):
-    subject = 'keep a previous window callback from changing the current window'
+    """
+    The player has reopened the Line Manager.
+    The hide vehicles button from the previous window fires.
+
+    Expected result: Both sections stay visible in the new window.
+    """
+
+    subject = 'ignore a previous window toggle'
 
     def given_reopened_manager(self):
-        self.manager = opened_line_manager()
-        self.previous_click = self.manager.ui.controlClick('toggle-vehicles')
-        self.manager.reopen()
+        self.game, self.previous_click = reopened_manager_with_previous_callback()
 
     def when_the_previous_callback_runs(self):
-        self.previous_click()
-        self.manager.rows()
+        LineManagerApi(self.game).invoke_callback(self.previous_click)
 
     def then_both_sections_should_stay_visible(self):
-        assert self.manager.applied_classes() == []
+        assert fetched_section_classes(self.game) == schema.list.len(0)

@@ -8,11 +8,10 @@ from schemas.network import CommandsSchema
 
 class Scenario(vedro.Scenario):
     """
-    The player applied suggested names to ten lines with coloring enabled.
-    The game checks for changed names.
+    Automatic coloring is on. One of ten lines has no stops.
+    The game checks line names after a bulk rename.
 
-    Expected result: every renamed line receives one color command in scan order;
-    the line without stops is skipped.
+    Expected result: Each renamed line gets a color once. The game skips the line without stops.
     """
 
     subject = 'color each renamed line once'
@@ -26,6 +25,5 @@ class Scenario(vedro.Scenario):
     def then_it_should_color_each_renamed_line_once(self):
         assert fetched_commands(self.game) == CommandsSchema % [
             {'type': CommandType.COLOR, 'lineId': line_id, 'color': [0.85, 0.1275, 0.1275]}
-            for line_id in range(10, 0, -1)
-            if line_id != 4
+            for line_id in (10, 9, 8, 7, 6, 5, 3, 2, 1)
         ]

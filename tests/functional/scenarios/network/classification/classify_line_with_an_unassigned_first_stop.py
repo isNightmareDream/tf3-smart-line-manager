@@ -11,10 +11,10 @@ from schemas.network import ClassifyLinesResponseSchema, NetworkStatsSchema
 
 class Scenario(vedro.Scenario):
     """
-    The first stop belongs to no town, followed by York and Leeds.
+    The first stop belongs to no town. The next two are in York and Leeds.
     The player groups the lines.
 
-    Expected result: the line is intercity and starts in York.
+    Expected result: The line is an intercity line starting in York.
     """
 
     subject = 'classify line with an unassigned first stop ({route})'

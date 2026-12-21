@@ -1,49 +1,27 @@
--- Compute station labels for line names without renaming stations in the game.
---
--- Place, by priority:
---   industry stop           -> short industry name, e.g. Coal Mine
---   distinct station name   -> keep the name without its town prefix
---   airport / port          -> Airport / Port
---   nearest rail station    -> Railway Station (others: by location)
---   nearest bus terminal    -> Bus Station (others: by location)
---   near the town center    -> Center
---   near the industrial zone-> Industrial Zone
---   otherwise               -> one of eight directions from the center
---   same place twice        -> numbered by entity id: North, North 2
--- Industry stops belong to the closest town (like vanilla names do), other stations
--- to their own town.
-
 local geography = ug_require "/gui/slm_geography.lua"
 local naming = ug_require "/gui/slm_naming.tl"
-local report = ug_require("/gui/slm_log.lua").report
-local INDUSTRIAL_SHARE = 0.75  -- industrial zone radius relative to the center radius
+local logger = ug_require "/gui/slm_log.lua"
+local report, read = logger.report, logger.read
+local INDUSTRIAL_SHARE = 0.75
 
 local M = {}
 
 local function tr(key)
 	if _ then
-		local ok, v = pcall(_, key)
-		if ok and type(v) == "string" and v ~= "" then return v end
+		local v = read("Station translation", _, key)
+		if type(v) == "string" and v ~= "" then return v end
 	end
 	return key
 end
 
--- Industries that produce exactly one cargo: the cargo is obvious from the name.
-local SINGLE_OUTPUT = {
-	coal_mine = true, iron_ore_mine = true, quarry = true, sand_pit = true,
-	sand_excavator = true, clay_pit = true, forest = true, oil_well = true,
-	oil_platform = true, fishing_grounds = true,
-}
-
-function M.isSingleOutputIndustry(id)
-	return id ~= nil and SINGLE_OUTPUT[id] == true
-end
-
--- Short name from strings.json ("ind_coal_mine"), else the game's own full name.
-local function industryName(id)
+local function industryName(station)
+	local id = station.industryKey
 	local key = "ind_" .. id
 	local short = tr(key)
-	if short ~= key then return short end
+	if short ~= key then
+		station.hasModLabel = true
+		return short
+	end
 	local vkey = "INDUSTRIES_" .. id:upper() .. "_NAME"
 	local full = tr(vkey)
 	if full ~= vkey then return full end
@@ -51,59 +29,113 @@ local function industryName(id)
 end
 
 local function comp(e, ct)
-	local ok, c = pcall(api.engine.getComponent, e, ct)
-	if ok then return c end
-	return nil
+	return read("Station component", api.engine.getComponent, e, ct)
 end
 
 local function valid(e)
 	if not e or e == -1 then return false end
-	local ok, exists = pcall(api.engine.entityExists, e)
-	return ok and exists
+	return read("Entity existence", api.engine.entityExists, e)
 end
 
-local function constructionFile(con)
-	if not valid(con) then return nil end
-	local c = comp(con, api.type.ComponentType.CONSTRUCTION)
-	return c and c.fileName and tostring(c.fileName) or nil
+local function singleOutput(_, industries)
+	local product
+	for _, id in ipairs(industries) do
+		local industry = api.engine.getComponent(id, api.type.ComponentType.INDUSTRY)
+		if not industry or not valid(industry.stockList) then return nil end
+		local outputs = api.engine.util.stock.getInputsOutputsFromRules(industry.stockList)[2]
+		if not outputs or #outputs == 0 then return nil end
+		for _, cargo in ipairs(outputs) do
+			if product and product ~= cargo then return nil end
+			product = cargo
+		end
+	end
+	return product
+end
+
+local function constructionFor(st, constructions)
+	return (constructions and constructions[st])
+		or read("Station construction", api.engine.system.streetConnectorSystem.getConstructionEntityForStation, st)
+end
+
+local function stationSource(info, st)
+	local industries = info.industries
+	if st ~= info.members[1] then
+		local con = constructionFor(st, info.constructions)
+		local construction = valid(con) and comp(con, api.type.ComponentType.CONSTRUCTION)
+		industries = construction and construction.industries
+	end
+	if not industries or #industries == 0 then return {} end
+	local station = comp(st, api.type.ComponentType.STATION)
+	if not station or not station.terminals or #station.terminals == 0 then return {} end
+	return {
+		terminals = #station.terminals,
+		product = read("Industry outputs", singleOutput, st, industries),
+	}
+end
+
+function M.confirmsCargo(info, stop, cargo)
+	if not info or not info.hasModLabel or not info.members then return false end
+	info.sources = info.sources or {}
+	local function matches(station, terminal)
+		if station < 0 or station >= #info.members then return false end
+		local st = info.members[station + 1]
+		local source = info.sources[st]
+		if not source then
+			source = stationSource(info, st)
+			info.sources[st] = source
+		end
+		return source.product == cargo and terminal >= -1 and terminal < source.terminals
+	end
+	local station, terminal = stop.station or -1, stop.terminal or -1
+	if station == -1 then
+		for i = 0, #info.members - 1 do
+			if not matches(i, terminal) then return false end
+		end
+	elseif not matches(station, terminal) then
+		return false
+	end
+	for _, alt in ipairs(stop.alternativeTerminals or {}) do
+		if not matches(alt.station, alt.terminal) then return false end
+	end
+	return true
 end
 
 local function carriers(sg)
 	local set = {}
-	local ok, r = pcall(api.engine.system.stationGroupSystem.getCarriers, sg, -1, -1)
-	if ok and r and r[1] then
+	local r = read("Station carriers", api.engine.system.stationGroupSystem.getCarriers, sg, -1, -1)
+	if r and r[1] then
 		for _, c in ipairs(r[1]) do set[c] = true end
 	end
 	return set
 end
 
 local function districtCenter(town, landUse)
-	local ok, v = pcall(api.engine.util.town.getTownDistrictCenter, town, api.type["enum"].LandUseType[landUse])
-	if ok and v then return v end
-	return nil
+	return read("District center", api.engine.util.town.getTownDistrictCenter, town, api.type["enum"].LandUseType[landUse])
 end
 
--- What a station group is, before the town-wide decisions (main station, numbering).
 local function classify(sg, st, con, station2town, towns)
 	local info = { sg = sg }
-	local file = constructionFile(con)
-	info.industry = file and file:match("^::/industries/([%w_]+)/") or nil
+	local construction = valid(con) and comp(con, api.type.ComponentType.CONSTRUCTION)
+	local file = construction and construction.fileName and tostring(construction.fileName)
+	info.industryKey = file and file:match("^::/industries/([%w_]+)/") or nil
+	info.industry = info.industryKey
+	if construction and construction.industries and #construction.industries > 0 then
+		info.industries = construction.industries
+		info.industry = info.industryKey or file or tostring(con)
+	end
 
 	local town
 	if info.industry then
-		local ok, t = pcall(api.engine.system.streetConnectorSystem.getConstructionClosestTown, con)
-		if ok then town = t end
+		town = read("Closest town", api.engine.system.streetConnectorSystem.getConstructionClosestTown, con)
 	end
 	if not valid(town) then town = station2town[st] end
 	if not valid(town) and valid(con) then
-		local ok, t = pcall(api.engine.system.streetConnectorSystem.getConstructionClosestTown, con)
-		if ok then town = t end
+		town = read("Closest town", api.engine.system.streetConnectorSystem.getConstructionClosestTown, con)
 	end
 	if valid(town) then info.town = town end
 	if not towns then return info end
 	if info.town and not towns[town] then towns[town] = { name = api.engine.util.getEntityName(town) } end
 
-	-- Unknown (modded) industry: keep its current name without the "Town — " prefix.
 	if info.industry then
 		local cur = api.engine.util.getEntityName(sg)
 		local townName = info.town and towns[town].name
@@ -161,7 +193,6 @@ local function closestStation(stations, center, kind)
 end
 
 local function numberPlaces(list)
-	-- Reserve existing labels such as "North 2" before numbering duplicates.
 	local count = {}
 	for _, s in ipairs(list) do
 		if s.place then count[s.place] = 0 end
@@ -183,16 +214,14 @@ local function decideTown(town, stations, data)
 	local center = districtCenter(town, "COMMERCIAL")
 	if center then data.x, data.y = center.x, center.y end
 	local industrial = districtCenter(town, "INDUSTRIAL")
-	-- Entity order breaks distance ties and keeps duplicate numbers stable.
 	table.sort(stations, function(a, b) return a.sg < b.sg end)
 	local radius = townRadius(stations, center)
 	local mainRail = closestStation(stations, center, "rail")
 	local mainTerminal = closestStation(stations, center, "terminal")
 	local labels = {}
 	for _, station in ipairs(stations) do
-		local name = naming.cleanName(api.engine.util.getEntityName(station.sg), data.name)
-		if name and name ~= data.name and not name:match("^Bus Stop %d+$") and not name:match("^Stop %d+$")
-			and not name:match("^Station %d+$") and not name:match("^%d+$") then
+		local name = naming.customStopName(api.engine.util.getEntityName(station.sg), data.name)
+		if name then
 			station.label = name
 			labels[name] = (labels[name] or 0) + 1
 		end
@@ -200,7 +229,7 @@ local function decideTown(town, stations, data)
 
 	local function place(station)
 		if station.kind == "industry" then
-			local name = industryName(station.industry) or station.fallback
+			local name = station.industryKey and industryName(station) or station.fallback
 			if name then return name end
 		end
 		if station.label and labels[station.label] == 1 then return station.label end
@@ -223,17 +252,15 @@ local function decideTown(town, stations, data)
 	numberPlaces(stations)
 end
 
--- Use the same representative station regardless of construction map order.
 local function classifyGroup(sg, station2town, constructions, towns)
 	local group = comp(sg, api.type.ComponentType.STATION_GROUP)
 	local st = group and group.stations and group.stations[1]
 	if not valid(st) then return {} end
-	local con = constructions and constructions[st]
-	if not con then
-		local ok, entity = pcall(api.engine.system.streetConnectorSystem.getConstructionEntityForStation, st)
-		if ok then con = entity end
-	end
+	local con = constructionFor(st, constructions)
 	local info = classify(sg, st, con, station2town, towns)
+	if info.industries or #group.stations > 1 then
+		info.members, info.constructions = group.stations, constructions
+	end
 	if not info.town then
 		for i = 2, #group.stations do
 			local other = group.stations[i]
@@ -253,7 +280,6 @@ function M.groupTown(sg, station2town)
 	return classifyGroup(sg, station2town, nil)
 end
 
--- Groups absent from this map use the same on-demand lookup as grouping.
 function M.build(s2t, towns)
 	local byGroup, byTown = {}, {}
 	local okA, s2c = pcall(api.engine.system.streetConnectorSystem.getStation2ConstructionMap)

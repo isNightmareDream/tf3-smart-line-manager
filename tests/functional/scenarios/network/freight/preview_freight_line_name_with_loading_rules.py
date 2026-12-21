@@ -7,10 +7,10 @@ from schemas.network import LineNameSchema
 
 class Scenario(vedro.Scenario):
     """
-    A freight line between the depot and the port allows coal loading.
-    The player previews the suggested name.
+    Coal loading restrictions apply on the line between the depot and the port.
+    The player previews the line name.
 
-    Expected result: a direction arrow appears only when exactly one end allows loading.
+    Expected result: A direction arrow appears only if coal can be loaded at exactly one end of the route.
     """
 
     subject = 'preview freight line name with loading rules ({case})'

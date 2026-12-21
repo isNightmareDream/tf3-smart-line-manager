@@ -7,10 +7,10 @@ from schemas.network import LineNamesSchema, NetworkStatsSchema
 
 class Scenario(vedro.Scenario):
     """
-    The player has previewed all but one of 1,000 lines.
-    The player previews the last line.
+    The player has previewed all but one of the 1,000 line names.
+    The player previews the last line’s name.
 
-    Expected result: all names are unique and existing station numbers are reserved.
+    Expected result: All names are unique and existing stop numbers stay the same.
     """
 
     subject = 'generate unique names with a large network'

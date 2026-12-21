@@ -1,15 +1,17 @@
 import vedro
+from d42 import schema
 
 from contexts.groups import switched_player
+from interfaces.line_manager import LineManagerApi
 from library.enums.grouping_mode import GroupingMode
 
 
 class Scenario(vedro.Scenario):
     """
-    The first player switched to town view.
-    The manager opens for another player or the returning first player.
+    The first player enabled grouping by town.
+    Another player or the returning first player opens the Line Manager.
 
-    Expected result: the selected view belongs to the active player.
+    Expected result: The view matches the active player’s choice.
     """
 
     subject = 'reopen line manager after switching player ({case})'
@@ -22,10 +24,10 @@ class Scenario(vedro.Scenario):
         self.expected = expected
 
     def given_switched_player(self):
-        self.manager = switched_player(self.return_to_first)
+        self.game = switched_player(self.return_to_first)
 
     def when_reopen_line_manager(self):
-        self.manager.reopen()
+        LineManagerApi(self.game).reopen()
 
     def then_it_should_restore_the_players_view(self):
-        assert self.manager.ui.observed.mode == self.expected
+        assert self.game.ui.observed.mode == schema.int(self.expected)

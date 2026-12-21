@@ -7,10 +7,10 @@ from schemas.network import LineNameSchema
 
 class Scenario(vedro.Scenario):
     """
-    A bus passes through an intermediate town and returns along the same route.
-    The player previews the suggested name.
+    A bus passes through an intermediate town and returns the same way.
+    The player previews the line name.
 
-    Expected result: the name keeps both endpoint towns and drops optional details when space is limited.
+    Expected result: The name keeps both end towns and omits the intermediate town if space is limited.
     """
 
     subject = 'preview return line name ({case})'

@@ -4,7 +4,6 @@ local groups = ug_require("/gui/slm_group_rows.lua")
 local mode = ug_require("/gui/slm_settings.lua").Mode.VEHICLE
 local ids, towns, fleets = game.ids, game.townIds, {}
 
--- Each town has 50 routes sharing 10 stops. Every fifth route carries freight.
 for i = 1, line_count // 50 do
 	local town = 30000 + i
 	towns[i] = town
@@ -20,13 +19,18 @@ end
 for _, id in ipairs(ids) do
 	local base = 40000 + ((id - 1) // 50 + 1) * 10
 	local stops = {}
-	for j = 1, 4 do
+	for j = 1, mixed and 9 or 4 do
 		local stop = game.stop(base + (id + j) % 10)
 		if id % 5 == 0 then stop.stopConfig.load = {false, true} end
 		stops[j] = stop
 	end
+	if mixed and id % 5 == 0 then
+		stops[1] = game.stop(10008)
+		stops[1].stopConfig.load = {false, true}
+	end
 	game.routes[id].stops = stops
-	fleets[id] = {id % 3 == 0 and "Tram" or "Bus"}
+	local vehicle = id % 3 == 0 and "Tram" or "Bus"
+	fleets[id] = mixed and {vehicle, vehicle, vehicle} or {vehicle}
 end
 local transport = api.engine.system.transportVehicleSystem
 transport.getLineVehicles = function(id) return fleets[id] end
@@ -74,16 +78,18 @@ local function generate() return network.generateNames(ids) end
 local generated = {}
 for id, info in pairs(generate()) do generated[id] = info.generatedName end
 local function updateNames() return network.generateNames(ids, 1) end
+local stops = game.routes[1].stops
+local original = stops[#stops]
 local function changeRoute()
-	local stops = game.routes[1].stops
-	local original = stops[4]
-	stops[4] = game.routes[6].stops[4]
-	local changed = updateNames()
-	assert(changed[1].generatedName ~= generated[1], "the temporary endpoint change was ignored")
-	stops[4] = original
+	stops[#stops] = game.routes[6].stops[#stops]
 end
 local function sameNames(result)
 	for id, name in pairs(generated) do assert(result[id].generatedName == name) end
+end
+local function changedName(result)
+	stops[#stops] = original
+	assert(result[1].generatedName ~= generated[1], "the endpoint change was ignored")
+	sameNames(updateNames())
 end
 local function prepareColors(count)
 	return function()
@@ -115,7 +121,7 @@ local cases = {
 		end
 	end},
 	{label="Names (unchanged)", prepare=updateNames, run=updateNames, check=sameNames},
-	{label="Names (one route)", prepare=changeRoute, run=updateNames, check=sameNames},
+	{label="Names (one route)", prepare=changeRoute, run=updateNames, check=changedName},
 	{label="Groups (cold)", prepare=cold, run=build, check=visible(0)},
 	{label="Groups (cached)", prepare=prime, run=build, check=visible(0)},
 	{label="Expand all", prepare=prime, run=function() expand(true); return build() end, check=visible(line_count)},

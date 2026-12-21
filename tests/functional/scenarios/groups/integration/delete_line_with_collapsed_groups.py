@@ -1,18 +1,25 @@
 import vedro
 
-from contexts.groups import opened_line_manager
+from contexts.groups import deleted_line_in_collapsed_group
+from interfaces.line_manager import LineManagerApi
 from schemas.groups import GroupRowsSchema
 
 
 class Scenario(vedro.Scenario):
-    subject = 'keep groups collapsed when a deleted line remains in the native list'
+    """
+    A deleted bus line still appears in the default list.
+    The Line Manager refreshes the collapsed groups.
+
+    Expected result: The bus line count drops and the groups stay collapsed.
+    """
+
+    subject = 'delete a line with collapsed groups'
 
     def given_collapsed_groups(self):
-        self.manager = opened_line_manager()
+        self.game = deleted_line_in_collapsed_group()
 
-    def when_a_line_disappears_before_the_next_step(self):
-        self.manager.ui.observed.deleted = 1
-        self.rows = self.manager.rows()
+    def when_redrawing_the_list(self):
+        self.rows = LineManagerApi(self.game).rows()
 
     def then_deletion_should_not_activate_search_expansion(self):
         assert self.rows == GroupRowsSchema % [

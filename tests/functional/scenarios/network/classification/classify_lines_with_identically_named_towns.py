@@ -11,7 +11,7 @@ class Scenario(vedro.Scenario):
     One bus connects two different towns called York.
     The player groups the lines.
 
-    Expected result: only the bus serving both towns is intercity.
+    Expected result: Only the line connecting those towns counts as intercity.
     """
 
     subject = 'classify lines with identically named towns'

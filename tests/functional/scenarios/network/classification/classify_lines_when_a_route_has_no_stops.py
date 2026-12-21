@@ -8,10 +8,10 @@ from schemas.network import ClassifyLinesResponseSchema
 
 class Scenario(vedro.Scenario):
     """
-    Three lines have stops and the fourth has none.
+    Three lines have stops. A fourth has none.
     The player groups the lines.
 
-    Expected result: only the three routes with stops are classified.
+    Expected result: Only the three lines with stops appear in the groups.
     """
 
     subject = 'classify lines when a route has no stops'

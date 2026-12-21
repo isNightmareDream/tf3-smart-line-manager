@@ -1,5 +1,3 @@
--- Mirror missing globals observed in the TF3 console (2026-12-19).
--- Keep the loader, Teal compiler and benchmark in the host environment.
 local function copy(source)
 	local result = {}
 	for key, value in pairs(source) do result[key] = value end

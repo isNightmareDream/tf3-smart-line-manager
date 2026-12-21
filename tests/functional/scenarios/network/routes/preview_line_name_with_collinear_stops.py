@@ -7,10 +7,10 @@ from schemas.network import LineNameSchema
 
 class Scenario(vedro.Scenario):
     """
-    All stops on the line lie on a straight line.
-    The player previews the suggested name.
+    All stops lie on a straight line.
+    The player previews the line name.
 
-    Expected result: only a route that ends at its first stop is labeled as a loop, without a direction arrow.
+    Expected result: Only a route that returns to the first stop counts as a loop. No arrow appears.
     """
 
     subject = 'preview line name with collinear stops (closed={closed})'

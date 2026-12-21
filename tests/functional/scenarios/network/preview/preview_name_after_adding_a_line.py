@@ -7,10 +7,10 @@ from schemas.network import LineNameSchema
 
 class Scenario(vedro.Scenario):
     """
-    A second line was added while the previous preview was cached.
-    The player previews the new line.
+    The player added a second line while the previous preview was still valid.
+    The player previews the new line’s name.
 
-    Expected result: the preview includes the new line and resolves the duplicate name.
+    Expected result: The second line gets number 02.
     """
 
     subject = 'preview name after adding a line'

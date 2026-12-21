@@ -1,40 +1,44 @@
 import vedro
+from d42 import schema
 
-from contexts.network import created_network_with_lines
+from contexts.coloring import added_town_after_reordering_and_replacing
+from interfaces.network import NetworkApi
+from schemas.network import ExpandedPaletteSchema, InitialPaletteSchema, ReplacedPaletteSchema
 
 
 class Scenario(vedro.Scenario):
-    subject = 'reuse the palette across enumeration orders and refresh it when town IDs change'
+    """
+    Each town already has a hue.
+    The game reorders the towns, replaces one and adds another.
 
-    def given_fourteen_towns(self):
-        self.game = created_network_with_lines(count=1)
-        self.ids = self.game.townIds
-        for i in range(1, 15):
-            self.ids[i] = 10000 + i
-            self.game.townCenter(self.ids[i], i * i % 17, i % 3)
-        self.initial = dict(self.game.palette())
+    Expected result: Reordering preserves the palette. New towns get hues without changing the others.
+    """
 
-    def when_towns_are_reordered_replaced_and_added(self):
-        self.ids[1], self.ids[7] = self.ids[7], self.ids[1]
-        self.repeated = dict(self.game.palette())
-        self.center_reads = self.game.geoReads.centers
-        self.ids[14] = 10015
-        self.game.townCenter(10015, 0, 0)
-        self.replaced = dict(self.game.palette())
-        self.ids[15] = 10016
-        self.game.townCenter(10016, 0, 0)
-        self.expanded = dict(self.game.palette())
+    subject = 'reuse the town palette'
 
-    def then_no_centers_should_be_read_again(self):
-        hues = [0, 6, 3, 9, 1, 2, 11, 4, 7, 1, 9, 10, 5, 8]
-        assert self.initial == dict(enumerate(hues, start=10001))
-        assert self.repeated == self.initial
-        assert self.center_reads == 14
+    def given_added_town_after_reordering_and_replacing(self):
+        self.hues = [0, 6, 3, 9, 1, 2, 11, 4, 7, 1, 9, 10, 5, 8]
+        self.game, self.initial, self.repeated, self.center_reads, self.replaced = (
+            added_town_after_reordering_and_replacing()
+        )
 
-    def and_a_replacement_with_the_same_count_should_refresh_the_palette(self):
-        expected = self.initial.copy()
-        del expected[10014]
-        assert self.replaced == {**expected, 10015: 4}
+    def when_town_palette(self):
+        self.expanded = NetworkApi(self.game).town_palette()
 
-    def and_a_new_town_should_preserve_existing_hues(self):
-        assert self.expanded == {**self.replaced, 10016: 8}
+    def then_each_town_should_receive_its_expected_hue(self):
+        assert self.initial == InitialPaletteSchema % dict(enumerate(self.hues, start=10001))
+
+    def and_reordering_should_preserve_the_palette(self):
+        assert self.repeated == InitialPaletteSchema % self.initial
+
+    def and_centers_should_be_read_only_once(self):
+        assert self.center_reads == schema.int(14)
+
+    def and_replacing_a_town_should_refresh_the_palette(self):
+        assert self.replaced == ReplacedPaletteSchema % {
+            **{i: self.initial[i] for i in range(10001, 10014)},
+            10015: 4,
+        }
+
+    def and_adding_a_town_should_preserve_existing_hues(self):
+        assert self.expanded == ExpandedPaletteSchema % {**self.replaced, 10016: 8}

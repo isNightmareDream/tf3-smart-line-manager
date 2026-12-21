@@ -13,15 +13,16 @@ from schemas.network import LineNameSchema
 
 class Scenario(vedro.Scenario):
     """
-    The freight line has rules for which cargo types can be loaded at each stop.
-    The player previews the suggested name.
+    Loading rules vary between stops on a freight line.
+    The player previews the line name.
 
-    Expected result: the name shows the main cargo unless the source makes it obvious, and direction when known.
+    Expected result: The name shows the main cargo unless the source makes it obvious. It also shows the direction
+    when known.
     """
 
     subject = 'preview freight route with cargo details ({case})'
 
-    @vedro.params('single product', created_freight_line_from_mine, 'Intercity · Truck 01: Mine → York')
+    @vedro.params('single product', created_freight_line_from_mine, 'Intercity · Truck 01: Coal Mine → York')
     @vedro.params('intercity', created_intercity_coal_line, 'Intercity · Truck 01: Leeds → York (Coal)')
     @vedro.params(
         'three stops', created_freight_line_with_intermediate_stop, 'York · Truck 01: Depot — Port (Coal)'

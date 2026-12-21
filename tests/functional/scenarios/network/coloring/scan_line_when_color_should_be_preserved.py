@@ -7,10 +7,10 @@ from schemas.network import CommandsSchema
 
 class Scenario(vedro.Scenario):
     """
-    A line belongs to a loaded network or has a manual name.
-    The game scans the player's lines.
+    The player has loaded a save, added a manually named line or switched players.
+    The game checks line names.
 
-    Expected result: the scan sends no commands.
+    Expected result: The game sends no color commands.
     """
 
     subject = 'scan line when color should be preserved ({case})'
@@ -31,4 +31,4 @@ class Scenario(vedro.Scenario):
         NetworkApi(self.game).scan_lines()
 
     def then_it_should_send_no_commands(self):
-        assert fetched_commands(self.game) == CommandsSchema.len(0)
+        assert fetched_commands(self.game) == CommandsSchema % []

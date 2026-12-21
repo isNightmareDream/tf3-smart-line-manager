@@ -1,4 +1,3 @@
--- Engine fixture. Load the mod's real Lua and Teal modules in one isolated VM.
 local tl = require("tl")
 local modules = {}
 local env
@@ -16,9 +15,11 @@ function ug_require(path)
 	return modules[path]
 end
 
-function _(s) return s end
+local translations = {}
+function _(s) return translations[s] or s end
 log = { message = function() end, warning = error }
-local ids, names, routes = {}, { [10001] = "York", [10002] = "Center", [10003] = "North", [10004] = "North 2" }, {}
+local ids, routes = {}, {}
+local names = { [10001] = "York", [10002] = "Center", [10003] = "North", [10004] = "North 2", [10006] = "Leeds" }
 local reads, maps, builds, towns, now = 0, 0, 0, 0, 0
 local commands = {}
 local failedColorLine
@@ -31,6 +32,16 @@ local player = 1
 local fleet = {"Bus"}
 local lineFleets = {}
 local fleetReads = {maps = 0, lines = 0}
+local mine = { fileName="::/industries/coal_mine/main", industries={30008} }
+local industries = { [30008]={stockList=40008}, [30009]={stockList=40009}, [30010]={stockList=40010} }
+local stocks = { [40008]={outputs={1}}, [40009]={}, [40010]={} }
+local terminals = {}
+local buildings = {
+	[20002]={}, [20003]={}, [20004]={}, [20007]={},
+	[20008]=mine, [20009]={fileName="::/stations/rail/main"},
+	[20010]={fileName="custom::/mine", industries={30010}},
+}
+local failures = {}
 local passengerId = 0
 local vehicles = {
 	Bus = {carrier=5}, Tram = {carrier=2},
@@ -49,7 +60,10 @@ local stations = {
 }
 local compatibility = {}
 local lineColors = {}
-local function stop(sg) return { stationGroup = sg, stopConfig = { load = {true} } } end
+local function stop(sg)
+	terminals[sg] = terminals[sg] or {{}, {}}
+	return { stationGroup = sg, stopConfig = { load = {true} } }
+end
 local function scan() return ids end
 api = {
 	res = {
@@ -63,7 +77,7 @@ api = {
 		Clock = { new = function() return { getTime = function() return now end } end },
 		ComponentType = {
 			LINE = 1, STATION_GROUP = 2, TRANSPORT_VEHICLE = 3, COLOR = 4,
-			TOWN = 5, CONSTRUCTION = 6, BOUNDING_VOLUME = 7,
+			TOWN = 5, CONSTRUCTION = 6, BOUNDING_VOLUME = 7, INDUSTRY = 8, STATION = 9,
 		},
 		["enum"] = {
 			Carrier = { RAIL=1, TRAM=2, AIR=3, WATER=4, ROAD=5 }, LandUseType = { COMMERCIAL=1 },
@@ -74,35 +88,47 @@ api = {
 	},
 	engine = {
 		util = {
+			stock = { getInputsOutputsFromRules = function(stock)
+				local outputs = assert(stocks[stock].outputs, "production rules unavailable")
+				return {{2}, outputs}
+			end },
 			getPlayer = function() return player end,
 			getEntityName = function(id)
 				geoReads.names = geoReads.names + 1
 				return names[id]
 			end,
 			town = { getTownDistrictCenter = function(id)
+				if failures.center == id then error("center unavailable") end
 				geoReads.centers = geoReads.centers + 1
 				return centers[id] or { x=0, y=0 }
 			end },
 		},
 		config = { getModParams = function()
+			if failures.settings then error("settings unavailable") end
 			return { isnightmaredream_smart_line_namer = {
 				line_colors=line_colors, name_separator=slm_sep, vehicle_codes=slm_codes,
 			} }
 		end },
-		entityExists = function() return true end,
+		entityExists = function(id)
+			return (routes[id] or names[id] or vehicles[id] or terminals[id] or buildings[id]
+				or industries[id] or stocks[id] or centers[id]) ~= nil
+		end,
 		forEachEntityWithComponent = function(fn)
 			towns = towns + 1
 			for _, id in ipairs(townIds) do fn(id) end
 		end,
 		getComponent = function(id, kind)
+			if failures.component == id and kind == 6 then error("component unavailable") end
+			if failures.position == id and kind == 7 then error("position unavailable") end
 			if kind == 1 then reads = reads + 1; return routes[id] end
-			if kind == 2 then return { stations = members[id] or {id} } end
+			if kind == 2 and (terminals[id] or constructions[id]) then return { stations = members[id] or {id} } end
 			if kind == 3 then return vehicles[id] end
 			if kind == 4 and lineColors[id] then
 				return { color = { x = lineColors[id][1], y = lineColors[id][2], z = lineColors[id][3] } }
 			end
-			if kind == 6 and id == 20008 then return { fileName="::/industries/coal_mine/main" } end
-			if kind == 6 and id == 20009 then return { fileName="::/stations/rail/main" } end
+			if kind == 6 then return buildings[id] end
+			if kind == 8 then return industries[id] end
+			if kind == 9 and terminals[id] then return { terminals=terminals[id] } end
 			if kind == 7 then
 				geoReads.positions = geoReads.positions + 1
 				if positions[id] then return {bbox={min=positions[id], max=positions[id]}} end
@@ -128,11 +154,14 @@ api = {
 					fleetReads.maps = fleetReads.maps + 1
 					if fleetReads.fail then error("fleet map unavailable") end
 					local map = {}
-					for _, id in ipairs(ids) do map[id] = lineFleets[id] or fleet end
+					for _, id in ipairs(ids) do
+						if id ~= fleetReads.missing then map[id] = lineFleets[id] or fleet end
+					end
 					return map
 				end,
 				getLineVehicles = function(id)
 					fleetReads.lines = fleetReads.lines + 1
+					if id == fleetReads.failedLine then error("line fleet unavailable") end
 					return lineFleets[id] or fleet
 				end,
 			},
@@ -168,13 +197,32 @@ local function tick()
 	now = now + 500000
 	watcher.guiUpdate()
 end
-for id=line_count,1,-1 do
+local applied = 0
+local function simulationStep()
+	for i=applied+1,#commands do
+		local cmd = commands[i]
+		if cmd.type == "color" and routes[cmd.lineId] then lineColors[cmd.lineId] = cmd.color end
+	end
+	applied = #commands
+	tick()
+end
+local function addLine(id)
 	ids[#ids+1] = id
 	names[id] = "Manual " .. id
 	routes[id] = { stops = {stop(10002), stop(id == 3 and 10004 or 10003)} }
 end
+for id=line_count,1,-1 do addLine(id) end
 if routes[4] then routes[4].stops = {} end
 return {
+	addLine = addLine,
+	removeLine = function(id)
+		for i, line in ipairs(ids) do
+			if line == id then table.remove(ids, i); break end
+		end
+		routes[id], names[id], lineColors[id], lineFleets[id] = nil, nil, nil, nil
+	end,
+	lineColors = lineColors,
+	stocks = stocks, terminals = terminals, industries = industries,
 	setPassengerId = function(id) passengerId = id end,
 	captureLog = function()
 		local entries = {}
@@ -194,7 +242,7 @@ return {
 		fleet = {...}
 	end,
 	setColor = function(id, r, g, b) lineColors[id] = {r, g, b} end,
-	ids = ids, names = names, routes = routes, stop = stop, tick = tick,
+	ids = ids, names = names, routes = routes, stop = stop, tick = tick, simulationStep = simulationStep,
 	frame = watcher.guiUpdate,
 	commands = commands,
 	switchPlayer = function() player = 2 end,
@@ -208,10 +256,26 @@ return {
 		return palette.hues
 	end,
 	fleetReads = fleetReads,
+	failures = failures,
+	mine = mine, translations = translations,
+	setProducts = function(id, ...) stocks[industries[id].stockList].outputs = {...} end,
+	buildGroups = function(mode)
+		local cache = { serial = -1, keys = {} }
+		local params = { rowKeys = ids, userParam = {commonParams = {}}, fnUserFilter = function() return true end }
+		ug_require("/gui/slm_group_rows.lua").build(params, cache, ug_require("/gui/slm_settings.lua").Mode[mode], player, function() end)
+		return cache
+	end,
 	stationTowns = stationTowns,
 	position = function(id, x, y) positions[id] = {x=x, y=y} end,
 	capacity = function(stop, passengers, coal) stop.stopConfig.maxLoad = {passengers, coal} end,
-	join = function(sg, st) groups[st] = sg; members[sg] = {sg, st} end,
+	join = function(sg, st)
+		groups[st], members[sg] = sg, {sg, st}
+		terminals[st] = terminals[st] or {{}, {}}
+	end,
+	addAlternative = function(stop, station, terminal)
+		stop.alternativeTerminals = stop.alternativeTerminals or {}
+		table.insert(stop.alternativeTerminals, {station=station, terminal=terminal})
+	end,
 	advance = function(us) now = now + us end,
 	rename = function(id) return rename({lineEntity=id}) end,
 	trackNaming = trackNaming,

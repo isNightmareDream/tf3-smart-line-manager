@@ -1,6 +1,8 @@
 import vedro
 
+from contexts.naming import created_line_between_same_named_stations
 from contexts.network import (
+    created_line_with_deleted_town,
     created_network_with_industry_stop,
     created_network_with_nearby_town,
     created_network_with_numbered_places,
@@ -12,16 +14,20 @@ from schemas.network import LineNameSchema
 
 class Scenario(vedro.Scenario):
     """
-    The route has station data that affects its town or stop labels.
-    The player previews the generated name.
+    Station data along the route affects the choice of town and stop labels.
+    The player previews the line name.
 
-    Expected result: the name uses the correct towns and unique stop labels.
+    Expected result: The name reflects the towns served and distinguishes stops with identical names.
     """
 
     subject = 'preview line name with station data ({case})'
 
     @vedro.params('a shared station', created_network_with_shared_station, 'York · Bus 01: Center — North')
+    @vedro.params(
+        'two stations named Market', created_line_between_same_named_stations, 'York · Bus 01: Center — East'
+    )
     @vedro.params('a nearby town', created_network_with_nearby_town, 'Intercity · Bus 01: Leeds — York')
+    @vedro.params('a deleted town', created_line_with_deleted_town, 'Intercity · Bus 01: Leeds — York')
     @vedro.params(
         'an unindexed industry', created_network_with_industry_stop, 'Intercity · Bus 01: Leeds — York'
     )

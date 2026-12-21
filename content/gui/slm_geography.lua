@@ -1,15 +1,15 @@
+local read = ug_require("/gui/slm_log.lua").read
 local MIN_CENTER_RADIUS = 400
 local CENTER_SHARE = 0.25
 local SECTOR_EDGE = math.tan(math.pi / 8)
--- Compactness is 1 for a circle and approaches 0 for a straight line.
 local MIN_DIRECTION_COMPACTNESS = 0.05
 local MIN_IMPLICIT_COMPACTNESS = 0.55
 local MAX_IMPLICIT_LEG_SHARE = 0.4
 local M = {}
 
 function M.position(entity)
-	local ok, volume = pcall(api.engine.getComponent, entity, api.type.ComponentType.BOUNDING_VOLUME)
-	local box = ok and volume and volume.bbox
+	local volume = read("Station position", api.engine.getComponent, entity, api.type.ComponentType.BOUNDING_VOLUME)
+	local box = volume and volume.bbox
 	if not box or not box.min or not box.max then return nil, nil end
 	return (box.min.x + box.max.x) / 2, (box.min.y + box.max.y) / 2
 end
@@ -34,8 +34,6 @@ function M.direction(dx, dy)
 	return dx > 0 and "Southeast" or "Southwest"
 end
 
--- Signed area gives orientation. For an implicit closing leg, require a
--- compact circuit. Compare all legs equally, regardless of starting stop.
 function M.loopDirection(stops)
 	local explicit = stops[1].sg == stops[#stops].sg
 	local count = explicit and #stops - 1 or #stops

@@ -43,9 +43,8 @@ jobs:
           fi
           [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
-      - run: make lint
-      - run: python3 -m unittest discover -s tests/release
-      - run: make test
+      - name: Lint, test and parse Teal (hosted runner lacks TF3 definitions)
+        run: make check TEAL_FLAGS=--syntax-only
       - name: Benchmark the simulated network
         run: |
           echo '```' >> "$GITHUB_STEP_SUMMARY"

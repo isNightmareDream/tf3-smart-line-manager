@@ -7,10 +7,10 @@ from schemas.network import LineNameSchema
 
 class Scenario(vedro.Scenario):
     """
-    The player has chosen a name separator in the mod settings.
-    The player previews the suggested name.
+    The player has selected a separator in the mod settings.
+    The player previews the line name.
 
-    Expected result: both name junctions use the chosen separator.
+    Expected result: The selected separator appears between the two parts of the name.
     """
 
     subject = 'preview line name with a separator option ({separator})'

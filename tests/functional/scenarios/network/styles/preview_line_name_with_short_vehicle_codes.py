@@ -8,10 +8,10 @@ from schemas.network import LineNameSchema
 
 class Scenario(vedro.Scenario):
     """
-    The player has enabled short vehicle codes in the mod settings.
-    The line's fleet uses a distinct vehicle type.
+    Short vehicle codes are enabled in the settings.
+    The player previews the line name.
 
-    Expected result: the name uses the short code of the vehicle type.
+    Expected result: The name includes the short code for the assigned vehicle type.
     """
 
     subject = 'preview line name with short vehicle codes ({case})'

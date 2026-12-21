@@ -1,24 +1,25 @@
 import vedro
 
 from contexts.groups import expanded_bus_group
+from interfaces.line_manager import LineManagerApi
 from schemas.groups import GroupRowsSchema
 
 
 class Scenario(vedro.Scenario):
     """
-    York and Zurich appear under buses.
+    The bus group lists York and Zurich.
     The player expands York.
 
-    Expected result: the manager should show both lines before the next town.
+    Expected result: Both York lines appear before Zurich.
     """
 
     subject = 'expand town with multiple bus lines'
 
     def given_expanded_bus_group(self):
-        self.manager = expanded_bus_group()
+        self.game = expanded_bus_group()
 
     def when_expand_town(self):
-        self.response = self.manager.click('      +  York  (2)  ·  2  veh.')
+        self.response = LineManagerApi(self.game).click('      +  York  (2)  ·  2  veh.')
 
     def then_it_should_show_both_lines_before_the_next_town(self):
         assert self.response == GroupRowsSchema % [

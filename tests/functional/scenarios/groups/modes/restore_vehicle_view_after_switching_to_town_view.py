@@ -1,25 +1,26 @@
 import vedro
 
 from contexts.groups import switched_to_town_view
+from interfaces.line_manager import LineManagerApi
 from library.enums.grouping_mode import GroupingMode
 from schemas.groups import GroupRowsSchema
 
 
 class Scenario(vedro.Scenario):
     """
-    York was expanded under Buses before switching to town view.
-    The player returns to vehicle view.
+    The player expanded York in the bus group before switching to grouping by town.
+    The player switches back to grouping by vehicle type.
 
-    Expected result: the original bus and town groups are still expanded.
+    Expected result: Both the bus group and York are still expanded.
     """
 
     subject = 'restore vehicle view after switching to town view'
 
     def given_town_view(self):
-        self.manager = switched_to_town_view()
+        self.game = switched_to_town_view()
 
     def when_restore_vehicle_view(self):
-        self.response = self.manager.choose_grouping(GroupingMode.VEHICLE)
+        self.response = LineManagerApi(self.game).choose_grouping(GroupingMode.VEHICLE)
 
     def then_it_should_restore_the_expanded_groups(self):
         assert self.response == GroupRowsSchema % [

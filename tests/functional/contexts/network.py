@@ -10,7 +10,9 @@ def created_network_with_lines(count=4, colors=2, separator_index=None, codes=No
     lua.globals().line_colors = colors
     lua.globals().slm_sep = separator_index
     lua.globals().slm_codes = codes
-    return lua.execute((STAND / 'network.lua').read_text(encoding='utf-8'))
+    game = lua.execute((STAND / 'network.lua').read_text(encoding='utf-8'))
+    game.tick = game.simulationStep
+    return game
 
 
 @vedro.context
@@ -97,7 +99,6 @@ def previewed_all_but_last_line(count):
 @vedro.context
 def discarded_preview_with_damaged_name():
     game = created_network_with_lines()
-    # Reproduce a dropped continuation byte in the first UTF-8 character.
     name = '\N{CYRILLIC CAPITAL LETTER A}BC'
     encoded = name.encode('utf-8')
     game.names[2] = encoded[:1] + encoded[2:]
@@ -126,9 +127,7 @@ def added_line_between_previews():
     game = created_network_with_lines(count=1)
     game.rename(1)
     game.advance(100_000)
-    game.ids[2] = 2
-    game.routes[2] = game.routes[1]
-    game.names[2] = 'Manual 2'
+    game.addLine(2)
     return game
 
 
@@ -137,8 +136,7 @@ def created_network_for_coloring(initial_scan, name, switch_player=False):
     game = created_network_with_lines(count=1)
     if initial_scan:
         game.frame()
-        game.ids[2] = 2
-        game.routes[2] = game.routes[1]
+        game.addLine(2)
     if switch_player:
         game.switchPlayer()
     game.names[len(game.ids)] = name
@@ -146,13 +144,15 @@ def created_network_for_coloring(initial_scan, name, switch_player=False):
 
 
 @vedro.context
-def fetched_commands(game):
+def fetched_commands(game, *, round_colors=True):
     commands = []
     for index in range(1, len(game.commands) + 1):
         command = dict(game.commands[index])
         if 'color' in command:
             color = command['color']
-            command['color'] = [round(color[i], 6) for i in range(1, len(color) + 1)]
+            command['color'] = [
+                round(color[i], 6) if round_colors else color[i] for i in range(1, len(color) + 1)
+            ]
         commands.append(command)
     return commands
 
@@ -161,7 +161,7 @@ def fetched_commands(game):
 def scanned_new_line(name):
     game = created_network_for_coloring(initial_scan=True, name=name)
     game.tick()
-    return game
+    return game, fetched_commands(game), game.lineColors[2]
 
 
 @vedro.context
@@ -192,6 +192,13 @@ def created_network_with_nearby_town():
 
 
 @vedro.context
+def created_line_with_deleted_town():
+    game = created_network_with_nearby_town()
+    game.stationTowns[10007] = 99999
+    return game
+
+
+@vedro.context
 def created_network_with_numbered_places():
     game = created_network_with_lines(count=1)
     game.names[10006] = 'Leeds'
@@ -201,3 +208,22 @@ def created_network_with_numbered_places():
     game.routes[1].stops[1] = game.stop(10009)
     game.routes[1].stops[2] = game.stop(10010)
     return game
+
+
+@vedro.context
+def created_network_with_second_passenger_slot():
+    game = created_network_with_lines(count=2)
+    game.setPassengerId(1)
+    for stop in game.routes[2].stops.values():
+        stop.stopConfig.load[1], stop.stopConfig.load[2] = False, True
+    return game
+
+
+@vedro.context
+def fetched_line_color(game, line_id: int) -> list[float]:
+    return [round(channel, 6) for channel in game.lineColors[line_id].values()]
+
+
+@vedro.context
+def fetched_stop_name(game, stop_id: int) -> str:
+    return game.names[stop_id]

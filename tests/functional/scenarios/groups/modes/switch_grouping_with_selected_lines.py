@@ -1,16 +1,17 @@
 import vedro
 
 from contexts.groups import fetched_selection, selected_bus_lines
+from interfaces.line_manager import LineManagerApi
 from library.enums.grouping_mode import GroupingMode
-from schemas.groups import GroupRowsSchema
+from schemas.groups import GroupRowsSchema, LineSelectionSchema
 
 
 class Scenario(vedro.Scenario):
     """
-    Two buses in York are selected in the previous view.
-    The player switches to town view.
+    Two bus lines in York were selected in the previous view.
+    The player switches to grouping by town.
 
-    Expected result: both lines stay selected and York reports the hidden selection.
+    Expected result: Both lines stay selected. York’s header shows the number of selected lines.
     """
 
     subject = 'switch grouping with selected lines ({case})'
@@ -22,13 +23,13 @@ class Scenario(vedro.Scenario):
         self.ungrouped = ungrouped
 
     def given_selected_lines(self):
-        self.manager = selected_bus_lines(ungrouped=self.ungrouped)
+        self.game = selected_bus_lines(ungrouped=self.ungrouped)
 
     def when_switch_grouping(self):
-        self.response = self.manager.choose_grouping(GroupingMode.TOWN)
+        self.response = LineManagerApi(self.game).choose_grouping(GroupingMode.TOWN)
 
     def then_it_should_keep_the_selected_lines(self):
-        assert fetched_selection(self.manager) == [1, 2]
+        assert fetched_selection(self.game) == LineSelectionSchema % [1, 2]
 
     def and_it_should_show_the_hidden_selection_count(self):
         assert self.response == GroupRowsSchema % [

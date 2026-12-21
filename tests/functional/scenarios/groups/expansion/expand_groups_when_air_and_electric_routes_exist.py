@@ -1,24 +1,25 @@
 import vedro
 
 from contexts.groups import created_manager_with_air_and_electric_routes
+from interfaces.line_manager import LineManagerApi
 from schemas.groups import GroupRowsSchema
 
 
 class Scenario(vedro.Scenario):
     """
     Buses, electric buses and trams serve the town. Planes and helicopters fly between towns.
-    The player expands all groups in the vehicle view.
+    The player expands all groups in the vehicle type view.
 
-    Expected result: each vehicle type has its own group, with planes and helicopters under Intercity.
+    Expected result: Each vehicle type has its own group. Air services appear under intercity lines.
     """
 
     subject = 'expand groups when air and electric routes exist'
 
     def given_routes(self):
-        self.manager = created_manager_with_air_and_electric_routes()
+        self.game = created_manager_with_air_and_electric_routes()
 
     def when_expand_groups(self):
-        self.response = self.manager.press('toggle-all')
+        self.response = LineManagerApi(self.game).press('toggle-all')
 
     def then_it_should_separate_vehicle_types(self):
         assert self.response == GroupRowsSchema % [

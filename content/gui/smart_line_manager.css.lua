@@ -4,13 +4,11 @@ function data()
 	local result = {}
 	local add = ssu.makeAdder(result)
 	local colors = api.gui.genericRep.get(api.gui.genericRep.find("::/gui/main/default_colors.gres")).data
-	-- Set the initial size on the window so native dragging can override it.
 	add("Window#menu.management", {
 		size = { 640, "80vh" },
 		minSize = { 500, 480 },
 		maxSize = { "95vw", "90vh" },
 	})
-	-- Vanilla also caps the content width at 500 and the row width at 490.
 	add("#menu.management R::ManagerWindowContent", {
 		minSize = { -1, -1 },
 		maxSize = { -1, -1 },
@@ -39,7 +37,6 @@ function data()
 	add("Button!slm-icon", { padding = { 2, 4, 2, 4 }, margin = { 0, 2, 0, 0 } })
 	add("Button!slm-icon:hover", { backgroundColor1 = colors.AccentDark })
 	add("Button!slm-icon ImageView", { size = { 16, 16 } })
-	-- The content wrapper passes the window sizing through and folds sections.
 	add("#menu.management R::SlmSectionToggles", { size = { -1, -1 }, gravity = { -1, -1 } })
 	add("R::SlmSectionToggles!slm-hide-vehicles R::VehicleManager", { size = { -1, 36 } })
 	add("R::SlmSectionToggles!slm-hide-stops R::LinePanel", { size = { -1, 36 } })

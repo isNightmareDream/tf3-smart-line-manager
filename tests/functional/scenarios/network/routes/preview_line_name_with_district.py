@@ -8,9 +8,9 @@ from schemas.network import LineNameSchema
 class Scenario(vedro.Scenario):
     """
     A bus runs from the town center to one of eight districts.
-    The player previews the suggested name.
+    The player previews the line name.
 
-    Expected result: the destination label shows its compass direction from the town center.
+    Expected result: The destination label shows the direction from the town center.
     """
 
     subject = 'preview line name with district (x={x}, y={y})'

@@ -1,31 +1,36 @@
 import vedro
 from d42 import schema
 
-from contexts.groups import fetched_selection, selected_york_lines
-from schemas.groups import GroupRowsSchema
+from contexts.groups import fetched_fleet_selection, fetched_selection, selected_bus_lines
+from interfaces.line_manager import LineManagerApi
+from schemas.groups import FleetSelectionSchema, GroupRowsSchema
 
 
 class Scenario(vedro.Scenario):
     """
-    Every line of the York subgroup is already selected.
-    The player uses the select control of the subgroup.
+    All bus lines in York are selected.
+    The player clicks the selection button in York’s header.
 
-    Expected result: the subgroup's lines leave the selection.
+    Expected result: The lines and their vehicles are deselected.
     """
 
     subject = 'deselect a fully selected group'
 
     def given_fully_selected_subgroup(self):
-        self.manager = selected_york_lines()
+        self.game = selected_bus_lines(expanded=False)
 
     def when_select_york(self):
-        self.response = self.manager.select_group('      +  York  (2)')
+        self.response = LineManagerApi(self.game).select_group('      +  York  (2)')
 
     def then_it_should_clear_the_subgroup_lines(self):
-        assert fetched_selection(self.manager) == schema.list.len(0)
-        observed = self.manager.ui.observed
-        assert observed.removed and observed.fleetUpdates == 1
-        assert sorted(observed.fleet.values()) == [101, 201]
+        assert fetched_selection(self.game) == schema.list.len(0)
+
+    def and_it_should_update_the_vehicle_selection_once(self):
+        assert fetched_fleet_selection(self.game) == FleetSelectionSchema % {
+            'fleetUpdates': 1,
+            'removed': True,
+            'fleet': [101, 201],
+        }
 
     def and_it_should_drop_the_selected_counts(self):
         assert self.response == GroupRowsSchema % [

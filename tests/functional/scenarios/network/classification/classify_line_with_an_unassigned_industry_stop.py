@@ -8,10 +8,10 @@ from schemas.network import ClassifyLinesResponseSchema
 
 class Scenario(vedro.Scenario):
     """
-    An industry near Leeds has no assigned town.
+    An industry near Leeds belongs to no town.
     The player groups the lines.
 
-    Expected result: the route starts in Leeds and continues to another town.
+    Expected result: The line is an intercity line starting in Leeds.
     """
 
     subject = 'classify line with an unassigned industry stop'

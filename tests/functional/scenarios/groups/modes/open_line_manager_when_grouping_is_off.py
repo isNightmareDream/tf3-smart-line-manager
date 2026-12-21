@@ -1,44 +1,46 @@
 import vedro
 from d42 import schema
 
-from contexts.groups import created_line_manager
+from contexts.groups import created_line_manager, fetched_control_labels
+from interfaces.line_manager import LineManagerApi
 from library.enums.grouping_mode import GroupingMode
-from schemas.groups import GroupRowsSchema
+from schemas.groups import GroupRowsSchema, NativeListSchema
 
 
 class Scenario(vedro.Scenario):
     """
-    The player disabled grouping.
-    The player opens the manager.
+    Grouping is off.
+    The player opens the Line Manager.
 
-    Expected result: the native table and filter stay intact.
+    Expected result: The default table and filter remain in place. Only the section buttons are available.
     """
 
     subject = 'open line manager when grouping is off'
 
     def given_disabled_grouping(self):
-        self.manager = created_line_manager(mode=GroupingMode.OFF)
+        self.game = created_line_manager(mode=GroupingMode.OFF)
 
     def when_open_line_manager(self):
-        self.response = self.manager.rows()
+        self.response = LineManagerApi(self.game).rows()
 
-    def then_it_should_use_the_original_renderer(self):
-        assert self.manager.ui.observed.originalRenderer == schema.bool(True)
-
-    def and_it_should_preserve_the_original_filter(self):
-        assert self.manager.ui.observed.originalFilter == schema.bool(True)
-
-    def and_it_should_disable_grouping(self):
-        assert self.manager.ui.observed.groupingEnabled == schema.bool(False)
+    def then_it_should_keep_the_native_list(self):
+        assert dict(self.game.ui.observed) == NativeListSchema % {
+            'originalRenderer': True,
+            'originalFilter': True,
+            'groupingEnabled': False,
+        }
 
     def and_it_should_preserve_the_original_keys(self):
-        assert list(self.manager.ui.observed.rowKeys.values()) == GroupRowsSchema % [2, 1, 3, 4, 5, 99, 100]
+        assert list(self.game.ui.observed.rowKeys.values()) == GroupRowsSchema % [2, 1, 3, 4, 5, 99, 100]
 
     def and_it_should_show_the_visible_rows_in_order(self):
         assert self.response == GroupRowsSchema % [2, 1, 3, 4, 5, 99]
 
     def and_it_should_show_only_the_section_toggles(self):
-        assert self.manager.control_labels() == ['toggle-vehicles', 'toggle-stops']
+        assert fetched_control_labels(self.game) == schema.list(schema.str) % [
+            'toggle-vehicles',
+            'toggle-stops',
+        ]
 
     def and_it_should_skip_network_analysis(self):
-        assert self.manager.ui.observed.builds == schema.int(0)
+        assert self.game.ui.observed.builds == schema.int(0)

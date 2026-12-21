@@ -7,10 +7,10 @@ from schemas.network import LineNameSchema
 
 class Scenario(vedro.Scenario):
     """
-    Two routes share their endpoints and a railway station. One then serves the port and the other the town center.
-    The player previews the suggested name.
+    Two lines share both endpoints and a railway station. One serves the port and the other the town center.
+    The player previews the line name.
 
-    Expected result: the name includes the stop that distinguishes the route.
+    Expected result: Each name includes the port or the town center, depending on the route.
     """
 
     subject = 'preview line name with shared endpoints (line={line_id})'

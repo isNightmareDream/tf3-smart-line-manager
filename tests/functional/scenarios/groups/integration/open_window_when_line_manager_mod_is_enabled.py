@@ -1,14 +1,16 @@
 import vedro
-from d42 import schema
 
 from contexts.groups import created_line_manager
+from interfaces.line_manager import LineManagerApi
+from schemas.groups import WindowOptionsSchema
 
 
 class Scenario(vedro.Scenario):
     """
-    The player has enabled the mod and opens a game window.
+    The Line Manager mod is enabled.
+    The player opens an in-game window.
 
-    Expected result: the mod enables moving and resizing only for the line manager.
+    Expected result: Only the Line Manager window can be moved and resized.
     """
 
     subject = 'open window when line manager mod is enabled ({window_id})'
@@ -19,16 +21,14 @@ class Scenario(vedro.Scenario):
         self.window_id, self.managed = window_id, managed
 
     def given_manager(self):
-        self.manager = created_line_manager()
+        self.game = created_line_manager()
 
     def when_open_window(self):
-        self.response = self.manager.open_window(self.window_id)
+        self.response = LineManagerApi(self.game).open_window(self.window_id)
 
-    def then_it_should_set_resize_permission(self):
-        assert self.response['resizable'] == schema.bool(self.managed)
-
-    def and_it_should_set_move_permission(self):
-        assert self.response['movable'] == schema.bool(self.managed)
-
-    def and_it_should_use_the_expected_title_bar(self):
-        assert self.response['compact'] == schema.bool(not self.managed)
+    def then_it_should_apply_the_window_options(self):
+        assert self.response == WindowOptionsSchema % {
+            'resizable': self.managed,
+            'movable': self.managed,
+            'compact': not self.managed,
+        }

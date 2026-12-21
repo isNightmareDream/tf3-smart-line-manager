@@ -195,10 +195,11 @@ Install GNU Make and [uv](https://docs.astral.sh/uv/), then run commands from th
 |---|---|
 | `make help` | List commands and show a scenario filter. |
 | `make test` | Run all Vedro scenarios. `make` and `make functional` do the same. |
+| `make release-tests` | Check Git versioning, ZIP contents and loading the packaged mod. |
 | `make benchmark` | Measure Lua execution time, calls to the simulated API and Lua heap growth. |
 | `make lint` | Check Python code and formatting with Ruff. |
 | `make typecheck` | Check the mod's Teal files against an installed copy of TF3. |
-| `make check` | Run lint, functional tests and type checking. |
+| `make check` | Run lint, functional tests, release tests and Teal type checking. |
 
 ### Functional tests
 
@@ -250,7 +251,7 @@ GitHub Actions runs lint, release tests, functional tests and benchmarks on bran
 
 ```sh
 python3 scripts/package_mod.py mod.zip
-python3 -m unittest discover -s tests/release
+make release-tests
 ```
 
 In **Actions → Release**, select `main` and choose **patch**, **minor** or **major**. The workflow increments `revision`, tests the change, then pushes the release commit and tag together. GitHub must allow Actions to write to `main` and create tags. The release includes the installation ZIP and a changelog from commit subjects.

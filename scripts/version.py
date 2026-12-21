@@ -20,9 +20,16 @@ def bump(tag, kind):
     return f'v{major}.{minor}.{patch + 1}'
 
 
+def previous_tag(ref):
+    tags = git('tag', '--sort=-version:refname', '--merged', ref).splitlines()
+    for tag in tags:
+        if TAG.fullmatch(tag):
+            return tag
+    raise ValueError(f'No release tag reachable from {ref}')
+
+
 def prepare(kind, existing=None):
-    tags = git('tag', '--sort=-version:refname', '--merged', 'HEAD^' if existing else 'HEAD').splitlines()
-    previous = next(t for t in tags if TAG.fullmatch(t))
+    previous = previous_tag('HEAD^' if existing else 'HEAD')
     revision = json.loads(git('show', f'{previous}:mod.json'))['revision']
     path = Path('mod.json')
     source = path.read_text(encoding='utf-8')
@@ -49,5 +56,6 @@ if __name__ == '__main__':
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--bump', choices=['patch', 'minor', 'major'])
     mode.add_argument('--verify-tag')
+    mode.add_argument('--previous', action='store_true')
     args = parser.parse_args()
-    print(prepare(args.bump, args.verify_tag))
+    print(previous_tag('HEAD^') if args.previous else prepare(args.bump, args.verify_tag))

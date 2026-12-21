@@ -7,10 +7,10 @@ from schemas.network import LineNameSchema, NetworkStatsSchema
 
 class Scenario(vedro.Scenario):
     """
-    An unselected line had a damaged Cyrillic name during the first preview.
-    The player reopens the preview without applying the previous changes.
+    During the first preview, an unselected line had a corrupted Cyrillic name.
+    The player closes the preview without applying the name and reopens it.
 
-    Expected result: neither preview sends commands, even for damaged names.
+    Expected result: The preview suggests a name for the selected line. The game sends no commands to change lines.
     """
 
     subject = 'preview line name after discarding a previous preview'

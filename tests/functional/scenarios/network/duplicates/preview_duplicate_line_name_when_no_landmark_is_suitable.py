@@ -7,10 +7,10 @@ from schemas.network import LineNameSchema
 
 class Scenario(vedro.Scenario):
     """
-    Two bus lines share their endpoints. Their intermediate stops are either shared or have long names.
-    The player previews the suggested name for the second line.
+    Two lines share both endpoints. Their intermediate stops are identical or have long names.
+    The player previews the second line’s name.
 
-    Expected result: the route number distinguishes the second line.
+    Expected result: A number distinguishes the line without naming an intermediate stop.
     """
 
     subject = 'preview duplicate line name when no landmark is suitable ({case})'

@@ -1,31 +1,28 @@
 import vedro
+from d42 import schema
 
-from contexts.network import created_network_with_lines
+from contexts.naming import failed_station_map_again_after_recovery
+from interfaces.network import NetworkApi
 
 
 class Scenario(vedro.Scenario):
-    subject = 'preserve the current name when the station map is unavailable'
+    """
+    The station mapping is temporarily unavailable.
+    The player repeats the preview during the outage, after recovery and during a second outage.
 
-    def given_unavailable_station_map(self):
-        self.game = created_network_with_lines(count=1)
-        self.log = self.game.captureLog()
-        self.restore = self.game.failStationMap()
+    Expected result: The current name stays in place during each outage. The game logs one warning per outage.
+    """
 
-    def when_the_station_map_recovers_and_fails_again(self):
-        self.previews = [self.game.rename(1)]
-        self.game.advance(250_000)
-        self.previews.append(self.game.rename(1))
-        self.warning_count = len(self.log)
-        self.restore()
-        for _ in range(2):
-            self.game.advance(250_000)
-            self.previews.append(self.game.rename(1))
-        self.game.failStationMap()
-        self.game.advance(250_000)
-        self.previews.append(self.game.rename(1))
+    subject = 'preview without a station map'
+
+    def given_failed_station_map_again_after_recovery(self):
+        self.game, self.log, self.previews, self.warning_count = failed_station_map_again_after_recovery()
+
+    def when_preview_name(self):
+        self.last = NetworkApi(self.game).preview_name(line_id=1)
 
     def then_only_failed_previews_should_keep_the_current_name(self):
-        assert self.previews == [
+        assert [*self.previews, self.last] == schema.list(schema.str) % [
             'Manual 1',
             'Manual 1',
             'York · Bus 01: Center — North',
@@ -33,12 +30,20 @@ class Scenario(vedro.Scenario):
             'Manual 1',
         ]
 
-    def and_repeated_failure_should_log_once(self):
-        assert self.warning_count == 1
-        assert self.log[1].startswith('warning: [SLM] Name preview failed:')
-        assert 'station map unavailable' in self.log[1]
+    def and_repeated_failures_should_warn_once(self):
+        assert self.warning_count == schema.int(1)
+
+    def and_the_warning_should_identify_the_operation(self):
+        assert list(self.log.values()) == schema.list(
+            [schema.str.contains('warning: [SLM] Name preview failed:'), ...]
+        )
+
+    def and_the_warning_should_explain_the_failure(self):
+        assert list(self.log.values()) == schema.list([schema.str.contains('station map unavailable'), ...])
 
     def and_recovery_should_allow_a_new_warning(self):
-        assert len(self.log) == 3
-        assert self.log[2] == 'message: [SLM] Name preview recovered'
-        assert self.log[3] == self.log[1]
+        assert list(self.log.values()) == schema.list(schema.str) % [
+            self.log[1],
+            'message: [SLM] Name preview recovered',
+            self.log[1],
+        ]

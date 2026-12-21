@@ -12,10 +12,8 @@ local record Logger
 end
 local logger = ug_require "/gui/slm_log.lua" as Logger
 
--- Reuse rapid redraws. Finish a continuous batch of distinct IDs on one snapshot.
 local player : Engine.Entity = nil
 local lines : {Engine.Entity : LineInfo} = {}
--- false = in the snapshot but not previewed yet, nil = newly added.
 local seen : {Engine.Entity : boolean} = {}
 local clock : Clock = nil
 local lastCall : integer = 0

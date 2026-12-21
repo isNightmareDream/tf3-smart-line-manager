@@ -1,14 +1,14 @@
--- Keep TF3's builtins and private manager identifiers in one place.
 local react = ug_require "::/gui/main/react.lua"
 local builtin = ug_require "::/gui/main/builtin.lua"
 local groups = ug_require "/gui/slm_groups.lua"
+local report = ug_require("/gui/slm_log.lua").report
 
 local installed = false
 local function install()
 	if installed then return end
 	local nativeWindow = builtin.Window
 	local nativeColumn, nativeTable = builtin.ColumnDesc, builtin.DataTable
-	-- TF3 mounts a single management window. Its list renders independently.
+	assert(nativeWindow and nativeColumn and nativeTable and react.GetRecipeName, "Missing manager GUI functions")
 	local activeSections
 	local function bindSections(sections)
 		activeSections = sections
@@ -20,7 +20,9 @@ local function install()
 	builtin.Window = function(...)
 		local params = ...
 		if type(params) == "table" and params.id == "menu.management" then
-			-- A full title bar gives the player a drag handle above the search field.
+			local compatible = params.tool == "management" and params.content ~= nil
+			report("Manager window", compatible, params.content == nil and "missing content" or "unexpected tool")
+			if not compatible then return nativeWindow(...) end
 			params.compact = false
 			params.title = _("Line Manager")
 			params.movable = true
@@ -30,8 +32,6 @@ local function install()
 		return nativeWindow(...)
 	end
 
-	-- Defer the line column until we know which recipe the table will mount.
-	-- TF3 tracks every ColumnDesc call, including discarded columns.
 	local deferred = {}
 	builtin.ColumnDesc = function(...)
 		local desc = ...
@@ -48,10 +48,10 @@ local function install()
 		for i, item in ipairs(columns) do
 			local column = type(item) == "table" and item[deferred]
 			if column then
-				if params and #columns == 1 and type(params.userParam) == "table"
-					and params.userParam.lineAndDepotListApi and params.fnUserFilter then
+				if params and #columns == 1 and activeSections then
 					local toolbar, grouped = groups.prepareList(column.recipe, params, activeSections)
 					columns[i] = nativeColumn(grouped or column)
+					if not toolbar then return nativeTable(...) end
 					return builtin.BoxLayout{
 						orientation = builtin.type.Orientation.Vertical,
 						children = { toolbar, nativeTable(ref, params) },

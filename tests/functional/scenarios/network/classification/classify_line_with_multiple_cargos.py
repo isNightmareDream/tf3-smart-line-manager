@@ -9,9 +9,9 @@ from schemas.network import ClassifyLinesResponseSchema
 class Scenario(vedro.Scenario):
     """
     A truck can load grain at two stops and coal at one.
-    The player groups by cargo.
+    The player groups the lines by cargo.
 
-    Expected result: the line is listed once under Grain.
+    Expected result: The line appears once in the grain group.
     """
 
     subject = 'classify line with multiple cargos'

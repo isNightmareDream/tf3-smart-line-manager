@@ -1,24 +1,25 @@
 import vedro
 
 from contexts.groups import created_line_manager
+from interfaces.line_manager import LineManagerApi
 from schemas.groups import GroupRowsSchema
 
 
 class Scenario(vedro.Scenario):
     """
-    Local buses serve two towns.
-    The player expands buses.
+    Buses serve two towns.
+    The player expands the bus group.
 
-    Expected result: both towns appear with collapsed lists of lines.
+    Expected result: Both towns appear with their line lists collapsed.
     """
 
     subject = 'expand bus group with multiple towns'
 
     def given_line_manager(self):
-        self.manager = created_line_manager()
+        self.game = created_line_manager()
 
     def when_expand_buses(self):
-        self.response = self.manager.click('+  Buses  (3)  ·  3  veh.')
+        self.response = LineManagerApi(self.game).click('+  Buses  (3)  ·  3  veh.')
 
     def then_it_should_show_collapsed_towns(self):
         assert self.response == GroupRowsSchema % [

@@ -1,37 +1,34 @@
 import vedro
+from d42 import schema
 
-from contexts.groups import created_line_manager
+from contexts.groups import fetched_log_messages, restored_grouping_without_counts
+from interfaces.line_manager import LineManagerApi
 
 
 class Scenario(vedro.Scenario):
-    subject = 'track vehicle count and grouping failures independently across refreshes'
+    """
+    Grouping has recovered, but vehicle counts are still unavailable.
+    The Line Manager refreshes the list.
 
-    def given_unavailable_fleet_counts(self):
-        self.manager = created_line_manager()
-        self.log = self.manager.ui.captureLog()
-        self.state = self.manager.ui.observed
-        self.state.failMap = True
-        self.manager.rows()
-        self.manager.refresh()
+    Expected result: Groups appear without vehicle counts. The log reports only the recovery of grouping.
+    """
 
-    def when_grouping_fails_and_then_recovers(self):
-        self.state.failBuild = True
-        self.manager.refresh()
-        self.manager.rows()
-        self.state.failBuild = False
-        self.rows = self.manager.rows()
+    subject = 'report independent failures'
 
-    def then_only_grouping_has_recovered(self):
-        assert self.rows[0] == '+  Buses  (3)'
-        assert len(self.log) == 3
-        assert self.log[1].startswith('warning: [SLM] Fleet counts failed:')
-        assert self.log[2].startswith('warning: [SLM] Line grouping failed:')
-        assert self.log[3] == 'message: [SLM] Line grouping recovered'
+    def given_grouping_available_again_without_counts(self):
+        self.game, self.log = restored_grouping_without_counts()
 
-    def and_fleet_counts_should_recover_separately(self):
-        self.state.failMap = False
-        self.manager.refresh()
-        self.manager.refresh()
-        assert self.manager.rows()[0] == '+  Buses  (3)  ·  3  veh.'
-        assert len(self.log) == 4
-        assert self.log[4] == 'message: [SLM] Fleet counts recovered'
+    def when_redrawing_the_list(self):
+        self.rows = LineManagerApi(self.game).rows()
+
+    def then_the_bus_group_should_have_no_vehicle_count(self):
+        assert self.rows == schema.list([schema.str('+  Buses  (3)'), ...])
+
+    def and_only_grouping_should_report_recovery(self):
+        assert fetched_log_messages(self.log) == schema.list(
+            [
+                schema.str.contains('warning: [SLM] Fleet counts failed:'),
+                schema.str.contains('warning: [SLM] Line grouping failed:'),
+                schema.str('message: [SLM] Line grouping recovered'),
+            ]
+        )
